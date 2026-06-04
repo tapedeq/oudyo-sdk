@@ -177,7 +177,7 @@ export class OudyoClient {
       const result = await this.getJobResult(id);
 
       if (result.status === 'success') return result;
-      if (result.status === 'error') threw new OudyoApiError(500, `Job ${id} failed.`);
+      if (result.status === 'error') throw new OudyoApiError(500, `Job ${id} failed.`);
 
       await new Promise(resolve => setTimeout(resolve, intervalMs));
     }
