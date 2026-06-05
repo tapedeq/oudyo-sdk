@@ -22,6 +22,10 @@
       "types": "./dist/client/index.d.mts",
       "import": "./dist/client/index.mjs"
     },
+    "./indexing": {
+      "types": "./dist/indexing/index.d.mts",
+      "import": "./dist/indexing/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
