@@ -1,0 +1,33 @@
+schema: spec-driven
+
+context: |
+  Spec naming: capabilities and change IDs use {scope}-{module}[-{feature}],
+  kebab-case, hyphens only (the CLI rejects underscores).
+  scope = "client" or "analysis" or "index" or "general"
+  module = subsystem, e.g. audio-file-uploads or key-detection
+  Prefer adding a requirement to an existing coarse capability over
+  creating a new top-level one.
+rules:
+  proposal:
+    - Reuse an existing capability if one fits; only mint a new {scope}-{module} capability if no other fits.
+    - Change IDs are verb-led and scoped, e.g. add-initial-key-detection
+  tasks:
+    - Add a task to potentially reduce code duplication after the tests pass.
+# Project context (optional)
+# This is shown to AI when creating artifacts.
+# Add your tech stack, conventions, style guides, domain knowledge, etc.
+# Example:
+#   context: |
+#     Tech stack: TypeScript, React, Node.js
+#     We use conventional commits
+#     Domain: e-commerce platform
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
