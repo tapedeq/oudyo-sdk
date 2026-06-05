@@ -1,4 +1,4 @@
-import USearch from 'usearch';
+import { Index, MetricKind } from 'usearch';
 import type { PersistenceAdapter } from './persistence';
 import type { AudioSegment, IndexManifest } from './types';
 import type { EmbeddingModel, EmbeddingsWithModel } from '../client';
@@ -8,8 +8,8 @@ export const spaceId = (model: EmbeddingModel) : string => `${model.mode}__${mod
 
 export class IndexStore {
   private segments: AudioSegment[] = [];
-  private indexes = new Map<string, USearch.Index>();
-  private manifest: IndexManifest;
+  private indexes = new Map<string, Index>();
+  private manifest!: IndexManifest;
 
   private constructor(
     private readonly persistence: PersistenceAdapter,
@@ -33,14 +33,17 @@ export class IndexStore {
     if (!raw) throw new Error('No manifest found. Use IndexStore.create() for a new index.')
     store.manifest = JSON.parse(new TextDecoder().decode(raw));
 
-    const segRaw = persistence.read(store.manifest.segmentsFile);
+    const segRaw = await persistence.read(store.manifest.segmentsFile);
     store.segments = segRaw ? JSON.parse(new TextDecoder().decode(segRaw)) : [];
 
     for (const [id, indexFile] of Object.entries(store.manifest.indexFiles)) {
-      const data = await persistence.read(indexFile);
-      if (data) {
-        const index = new USearch.Index({ metric: 'cos' });
-        index.loadFromBuffer(data);
+      const exists = await persistence.exists(indexFile);
+      if (exists) {
+        // Create a minimal index that will be populated by load()
+        // Dimensions don't matter here as load() will override the index state
+        const index = new Index(1);
+        // usearch requires actual file paths, so we use persistence.resolve to get the full path
+        index.load(persistence.resolve(indexFile));
         store.indexes.set(id, index);
       }
     }
@@ -60,17 +63,17 @@ export class IndexStore {
       const id = spaceId(model);
       if (!this.indexes.has(id)) {
         const dim = chunks[0].vector.length;
-        this.indexes.set(id, new USearch.Index({ metric: 'cos', dimensions: dim }));
+        this.indexes.set(id, new Index(dim, MetricKind.Cos));
         this.manifest.spaces.push({ mode: model.mode, version: model.version });
         this.manifest.indexFiles[id] = `usearch_${id}.index`;
       }
 
-      const index = this.indexes.get(id);
+      const index = this.indexes.get(id)!;
       for (const chunk of chunks) {
         const vectorIndex = this.segments.length;  // monotonically increasing label
-        index.add(vectorIndex, new Float32Array(chunk.vector));
+        index.add(BigInt(vectorIndex), new Float32Array(chunk.vector));
         this.segments.push({
-          segmentsId: crypto.randomUUID(),
+          segmentId: crypto.randomUUID(),
           filePath,
           offsetSec: chunk.start,
           durationSec: this.manifest.chunkDurationSec,
@@ -98,9 +101,9 @@ export class IndexStore {
     const index = this.indexes.get(spaceId(model));
     if (!index) throw new Error(`No index for model ${spaceId(model)}. Has anything been indexed yet?`);
 
-    const results = index.search(new Float32Array(queryVector), k);
-    return results.keys.map((label, i) => ({
-      segment: this.segments[label],
+    const results = index.search(new Float32Array(queryVector), k, 0);
+    return Array.from(results.keys).map((label: bigint, i: number) => ({
+      segment: this.segments[Number(label)],
       distance: results.distances[i],
     }));
   }
@@ -111,8 +114,8 @@ export class IndexStore {
     await this.persistence.write(this.manifest.segmentsFile, enc.encode(JSON.stringify(this.segments, null, 2)));
 
     for (const [id, index] of this.indexes) {
-      const data = index.saveToBuffer();
-      await this.persistence.write(this.manifest.indexFiles[id], data);
+      // usearch requires actual file paths, so we use persistence.resolve to get the full path
+      index.save(this.persistence.resolve(this.manifest.indexFiles[id]));
     }
   }
 }
