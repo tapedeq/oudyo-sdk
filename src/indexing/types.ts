@@ -9,12 +9,23 @@ export interface AudioSegment {
   vectorIndex: number;
 }
 
+export interface IndexStoreConfig {
+  maxElements?: number;      // default: 100000
+  M?: number;                // default: 16
+  efConstruction?: number;   // default: 200
+  efSearch?: number;         // default: 50
+}
+
 export interface IndexManifest {
   version: '1';
   chunkDurationSec: number;
   spaces: EmbeddingModel[];    // one entry per (mode, version) pair
   segmentsFile: string;     // relative path `segments.json`
-  indexFiles: Record<string, string>  // spaceId(model) -> usearch <spaceId>
+  indexFiles: Record<string, string>  // spaceId(model) -> hnsw index file
+  maxElements: number;
+  M: number;
+  efConstruction: number;
+  efSearch: number;
 }
 
 export interface IndexingResult {

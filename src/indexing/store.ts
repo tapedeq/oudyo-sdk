@@ -1,6 +1,6 @@
-import { Index, MetricKind } from 'usearch';
+import { HNSW } from 'hnsw';
 import type { PersistenceAdapter } from './persistence';
-import type { AudioSegment, IndexManifest } from './types';
+import type { AudioSegment, IndexManifest, IndexStoreConfig } from './types';
 import type { EmbeddingModel, EmbeddingsWithModel } from '../client';
 
 
@@ -8,14 +8,14 @@ export const spaceId = (model: EmbeddingModel) : string => `${model.mode}__${mod
 
 export class IndexStore {
   private segments: AudioSegment[] = [];
-  private indexes = new Map<string, Index>();
+  private indexes = new Map<string, HNSW>();
   private manifest!: IndexManifest;
 
   private constructor(
     private readonly persistence: PersistenceAdapter,
   ) {}
 
-  static create(persistence: PersistenceAdapter) : IndexStore {
+  static async create(persistence: PersistenceAdapter, config?: IndexStoreConfig) : Promise<IndexStore> {
     const store = new IndexStore(persistence);
     store.manifest = {
       version: '1',
@@ -23,6 +23,10 @@ export class IndexStore {
       spaces: [],
       segmentsFile: 'segments.json',
       indexFiles: {},
+      maxElements: config?.maxElements ?? 100_000,
+      M: config?.M ?? 16,
+      efConstruction: config?.efConstruction ?? 200,
+      efSearch: config?.efSearch ?? 50,
     };
     return store;
   }
@@ -33,18 +37,26 @@ export class IndexStore {
     if (!raw) throw new Error('No manifest found. Use IndexStore.create() for a new index.')
     store.manifest = JSON.parse(new TextDecoder().decode(raw));
 
+    // Apply defaults for missing HNSW parameters (backward compatibility)
+    store.manifest.maxElements ??= 100_000;
+    store.manifest.M ??= 16;
+    store.manifest.efConstruction ??= 200;
+    store.manifest.efSearch ??= 50;
+
     const segRaw = await persistence.read(store.manifest.segmentsFile);
     store.segments = segRaw ? JSON.parse(new TextDecoder().decode(segRaw)) : [];
 
     for (const [id, indexFile] of Object.entries(store.manifest.indexFiles)) {
       const exists = await persistence.exists(indexFile);
       if (exists) {
-        // Create a minimal index that will be populated by load()
-        // Dimensions don't matter here as load() will override the index state
-        const index = new Index(1);
-        // usearch requires actual file paths, so we use persistence.resolve to get the full path
-        index.load(persistence.resolve(indexFile));
-        store.indexes.set(id, index);
+        // Load HNSW index from JSON
+        const buffer = await persistence.read(indexFile);
+        if (buffer) {
+          const jsonString = new TextDecoder().decode(buffer);
+          const json = JSON.parse(jsonString);
+          const index = HNSW.fromJSON(json);
+          store.indexes.set(id, index);
+        }
       }
     }
     return store;
@@ -54,7 +66,7 @@ export class IndexStore {
    * Add all embeddings for one file, as returned by the API.
    * Called by IndexingPipeline, but could also be called directly.
    */
-  addEmbeddings(filePath: string, response: {chunkDurationSec: number, embeddings: EmbeddingsWithModel[] }) : void {
+  async addEmbeddings(filePath: string, response: {chunkDurationSec: number, embeddings: EmbeddingsWithModel[] }) : Promise<void> {
     if (this.manifest.chunkDurationSec === 0) {
       this.manifest.chunkDurationSec = response.chunkDurationSec;
     }
@@ -63,15 +75,31 @@ export class IndexStore {
       const id = spaceId(model);
       if (!this.indexes.has(id)) {
         const dim = chunks[0].vector.length;
-        this.indexes.set(id, new Index(dim, MetricKind.Cos));
+        const index = new HNSW(
+          this.manifest.M,
+          this.manifest.efConstruction,
+          dim,
+          'cosine',
+          this.manifest.efSearch
+        );
+        this.indexes.set(id, index);
         this.manifest.spaces.push({ mode: model.mode, version: model.version });
-        this.manifest.indexFiles[id] = `usearch_${id}.index`;
+        this.manifest.indexFiles[id] = `hnsw_${id}.json`;
       }
 
       const index = this.indexes.get(id)!;
       for (const chunk of chunks) {
+        // Check capacity before adding
+        const currentSize = this.segments.length;
+        if (currentSize >= this.manifest.maxElements) {
+          throw new Error(`Index full: ${currentSize}/${this.manifest.maxElements}. Cannot add more vectors.`);
+        }
+        if (currentSize / this.manifest.maxElements >= 0.9) {
+          console.warn(`Index approaching capacity: ${currentSize}/${this.manifest.maxElements} (${Math.round(currentSize / this.manifest.maxElements * 100)}%)`);
+        }
+
         const vectorIndex = this.segments.length;  // monotonically increasing label
-        index.add(BigInt(vectorIndex), new Float32Array(chunk.vector));
+        await index.addPoint(vectorIndex, new Float32Array(chunk.vector));
         this.segments.push({
           segmentId: crypto.randomUUID(),
           filePath,
@@ -101,10 +129,10 @@ export class IndexStore {
     const index = this.indexes.get(spaceId(model));
     if (!index) throw new Error(`No index for model ${spaceId(model)}. Has anything been indexed yet?`);
 
-    const results = index.search(new Float32Array(queryVector), k, 0);
-    return Array.from(results.keys).map((label: bigint, i: number) => ({
-      segment: this.segments[Number(label)],
-      distance: results.distances[i],
+    const results = index.searchKNN(new Float32Array(queryVector), k);
+    return results.map(({ id, score }) => ({
+      segment: this.segments[id],
+      distance: 1 - score,  // Convert similarity score to distance
     }));
   }
 
@@ -114,8 +142,11 @@ export class IndexStore {
     await this.persistence.write(this.manifest.segmentsFile, enc.encode(JSON.stringify(this.segments, null, 2)));
 
     for (const [id, index] of this.indexes) {
-      // usearch requires actual file paths, so we use persistence.resolve to get the full path
-      index.save(this.persistence.resolve(this.manifest.indexFiles[id]));
+      // Serialize HNSW index to JSON
+      const json = index.toJSON();
+      const jsonString = JSON.stringify(json);
+      const buffer = enc.encode(jsonString);
+      await this.persistence.write(this.manifest.indexFiles[id], buffer);
     }
   }
 }

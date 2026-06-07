@@ -19,9 +19,10 @@ pnpm run typecheck    # Type check without emitting
 ## Build System
 
 - **tsdown** (not tsc) is the build tool. Config: `tsdown.config.ts`
-- Two entry points defined:
+- Three entry points defined:
   - `src/index.ts` → `dist/index.mjs`
   - `src/client/index.ts` → `dist/client/index.mjs`
+  - `src/indexing/index.ts` → `dist/indexing/index.mjs`
 - Type declarations generated via `dts.tsgo: true` (TypeScript native preview)
 - `dist/` directory is the only published artifact
 
@@ -39,8 +40,15 @@ src/
   index.ts           # Re-exports from client
   client/
     index.ts         # Main SDK: OudyoClient class + types
+  indexing/
+    index.ts         # Indexing module exports
+    store.ts         # IndexStore class for vector index management
+    pipeline.ts      # IndexingPipeline for batch indexing
+    persistence.ts   # PersistenceAdapter interface + NodeFsPersistence
+    types.ts         # Shared types
 tests/
-  index.test.ts      # Vitest unit tests
+  index.test.ts      # Client SDK tests
+  indexing/          # Indexing module tests
 ```
 
 ## SDK Architecture
@@ -74,12 +82,26 @@ This repo uses OpenSpec (`openspec/` dir) with spec-driven workflow:
 
 - **ESM-only**: No CommonJS support. `type: "module"` in package.json
 - **DOM APIs required**: SDK uses `fetch`, `FormData`, `Blob`, `crypto.subtle` - ensure DOM types available
-- **Dual exports**: When adding features, consider if they belong in root or `/client` export
+- **Dual exports**: When adding features, consider if they belong in root, `/client`, or `/indexing` export
 - **tsdown not tsc**: Don't use `tsc` for builds; it only type-checks
 - **No linter/formatter config**: No ESLint or Prettier configured
+- **Pure TypeScript indexing**: Uses `hnsw` (deepfates/hnsw) - a pure TypeScript HNSW implementation. Works in Node.js, browsers, Tauri, Deno, Bun with zero native dependencies.
+- **Async IndexStore**: `IndexStore.create()` and `addEmbeddings()` are async - always use `await`
+
+## Indexing Module
+
+The `src/indexing/` module provides local vector search for audio embeddings:
+- **IndexStore**: Manages HNSW vector indexes and segment metadata
+  - Factory methods: `await IndexStore.create(persistence, config?)` and `await IndexStore.load(persistence)`
+  - Configurable HNSW parameters: `maxElements`, `M`, `efConstruction`, `efSearch`
+  - Capacity management: warns at 90%, errors at 100%
+  - JSON-based persistence via PersistenceAdapter
+- **IndexingPipeline**: Orchestrates batch indexing with progress callbacks
+- **PersistenceAdapter**: Storage abstraction (NodeFsPersistence for Node.js, custom adapters for browsers/Tauri)
+- **Pure TypeScript**: Uses `hnsw@1.1.1` for cross-platform compatibility
+- **Migration path**: Designed for potential future swap to EdgeVec or native hnswlib
 
 ## Planned modules
 
-Two additional modules planned:
+One additional module planned:
 - `analysis` for simple audio analysis (key and tempo)
-- `index` for managing a (set of) vector indexes to enable search based on the embeddings.

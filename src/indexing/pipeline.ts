@@ -31,7 +31,7 @@ export class IndexingPipeline {
       intervalMs: opts.pollIntervalMs,
     });
 
-    this.store.addEmbeddings(filePath, {
+    await this.store.addEmbeddings(filePath, {
       chunkDurationSec: response.chunkDuration,
       embeddings: response.embeddings,
     });

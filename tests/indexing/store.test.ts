@@ -37,8 +37,18 @@ describe('IndexStore', () => {
   });
 
   describe('create', () => {
-    test('initializes empty store with default manifest', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('initializes empty store with default manifest', async () => {
+      const store = await IndexStore.create(mockPersistence);
+      expect(store).toBeInstanceOf(IndexStore);
+    });
+
+    test('accepts custom config values', async () => {
+      const store = await IndexStore.create(mockPersistence, {
+        maxElements: 50000,
+        M: 32,
+        efConstruction: 400,
+        efSearch: 100,
+      });
       expect(store).toBeInstanceOf(IndexStore);
     });
   });
@@ -56,7 +66,11 @@ describe('IndexStore', () => {
         chunkDurationSec: 10,
         spaces: [{ mode: 'search_by_example' as const, version: 'v1' }],
         segmentsFile: 'segments.json',
-        indexFiles: { 'search_by_example__v1': 'usearch_search_by_example__v1.index' },
+        indexFiles: { 'search_by_example__v1': 'hnsw_search_by_example__v1.json' },
+        maxElements: 100000,
+        M: 16,
+        efConstruction: 200,
+        efSearch: 50,
       };
 
       const segments = [
@@ -80,8 +94,8 @@ describe('IndexStore', () => {
   });
 
   describe('addEmbeddings', () => {
-    test('sets chunkDurationSec on first call', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('sets chunkDurationSec on first call', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const model: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
       
       const response = {
@@ -94,15 +108,15 @@ describe('IndexStore', () => {
         ] as EmbeddingsWithModel[],
       };
 
-      store.addEmbeddings('/test.mp3', response);
+      await store.addEmbeddings('/test.mp3', response);
 
       // Check via search - if it doesn't throw, embeddings were added
       const results = store.search(model, [1, 2, 3], 1);
       expect(results).toHaveLength(1);
     });
 
-    test('creates new usearch index for new spaceId', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('creates new hnsw index for new spaceId', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const model: EmbeddingModel = { mode: 'search_by_lyrics', version: 'v1' };
 
       const response = {
@@ -115,14 +129,14 @@ describe('IndexStore', () => {
         ] as EmbeddingsWithModel[],
       };
 
-      store.addEmbeddings('/test.mp3', response);
+      await store.addEmbeddings('/test.mp3', response);
 
       // Should be able to search in the new space
       expect(() => store.search(model, [1, 2, 3], 1)).not.toThrow();
     });
 
-    test('assigns monotonic vectorIndex', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('assigns monotonic vectorIndex', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const model: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
 
       const response = {
@@ -139,7 +153,7 @@ describe('IndexStore', () => {
         ] as EmbeddingsWithModel[],
       };
 
-      store.addEmbeddings('/test.mp3', response);
+      await store.addEmbeddings('/test.mp3', response);
 
       const results = store.search(model, [1, 2, 3], 3);
       expect(results).toHaveLength(3);
@@ -148,8 +162,8 @@ describe('IndexStore', () => {
       expect(results[2].segment.vectorIndex).toBe(2);
     });
 
-    test('stores correct segment metadata', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('stores correct segment metadata', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const model: EmbeddingModel = { mode: 'search_by_description', version: 'v2' };
 
       const response = {
@@ -162,7 +176,7 @@ describe('IndexStore', () => {
         ] as EmbeddingsWithModel[],
       };
 
-      store.addEmbeddings('/my/audio.wav', response);
+      await store.addEmbeddings('/my/audio.wav', response);
 
       const results = store.search(model, [1, 2, 3], 1);
       expect(results[0].segment.filePath).toBe('/my/audio.wav');
@@ -172,19 +186,19 @@ describe('IndexStore', () => {
       expect(results[0].segment.segmentId).toMatch(/^[0-9a-f-]{36}$/); // UUID format
     });
 
-    test('multiple model versions create separate indexes', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('multiple model versions create separate indexes', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const modelV1: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
       const modelV2: EmbeddingModel = { mode: 'search_by_example', version: 'v2' };
 
-      store.addEmbeddings('/test.mp3', {
+      await store.addEmbeddings('/test.mp3', {
         chunkDurationSec: 10,
         embeddings: [
           { model: modelV1, chunks: [{ start: 0, vector: [1, 2, 3] }] },
         ] as EmbeddingsWithModel[],
       });
 
-      store.addEmbeddings('/test.mp3', {
+      await store.addEmbeddings('/test.mp3', {
         chunkDurationSec: 10,
         embeddings: [
           { model: modelV2, chunks: [{ start: 0, vector: [4, 5, 6] }] },
@@ -203,19 +217,19 @@ describe('IndexStore', () => {
   });
 
   describe('isIndexed', () => {
-    test('returns false for new files', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('returns false for new files', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const models: EmbeddingModel[] = [{ mode: 'search_by_example', version: 'v1' }];
 
       expect(store.isIndexed('/never-seen.mp3', models)).toBe(false);
     });
 
-    test('returns true only when ALL models present', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('returns true only when ALL models present', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const model1: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
       const model2: EmbeddingModel = { mode: 'search_by_lyrics', version: 'v1' };
 
-      store.addEmbeddings('/test.mp3', {
+      await store.addEmbeddings('/test.mp3', {
         chunkDurationSec: 10,
         embeddings: [
           { model: model1, chunks: [{ start: 0, vector: [1, 2, 3] }] },
@@ -229,7 +243,7 @@ describe('IndexStore', () => {
       expect(store.isIndexed('/test.mp3', [model1])).toBe(true);
 
       // Add model2
-      store.addEmbeddings('/test.mp3', {
+      await store.addEmbeddings('/test.mp3', {
         chunkDurationSec: 10,
         embeddings: [
           { model: model2, chunks: [{ start: 0, vector: [4, 5, 6] }] },
@@ -240,12 +254,12 @@ describe('IndexStore', () => {
       expect(store.isIndexed('/test.mp3', [model1, model2])).toBe(true);
     });
 
-    test('respects model version', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('respects model version', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const modelV1: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
       const modelV2: EmbeddingModel = { mode: 'search_by_example', version: 'v2' };
 
-      store.addEmbeddings('/test.mp3', {
+      await store.addEmbeddings('/test.mp3', {
         chunkDurationSec: 10,
         embeddings: [
           { model: modelV1, chunks: [{ start: 0, vector: [1, 2, 3] }] },
@@ -258,8 +272,8 @@ describe('IndexStore', () => {
   });
 
   describe('search', () => {
-    test('throws for non-existent space', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('throws for non-existent space', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const model: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
 
       expect(() => store.search(model, [1, 2, 3], 1)).toThrow(
@@ -267,11 +281,11 @@ describe('IndexStore', () => {
       );
     });
 
-    test('returns results sorted by distance', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('returns results sorted by distance', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const model: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
 
-      store.addEmbeddings('/test.mp3', {
+      await store.addEmbeddings('/test.mp3', {
         chunkDurationSec: 10,
         embeddings: [
           {
@@ -295,11 +309,11 @@ describe('IndexStore', () => {
       expect(results[1].distance).toBeLessThan(results[2].distance);
     });
 
-    test('respects k parameter', () => {
-      const store = IndexStore.create(mockPersistence);
+    test('respects k parameter', async () => {
+      const store = await IndexStore.create(mockPersistence);
       const model: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
 
-      store.addEmbeddings('/test.mp3', {
+      await store.addEmbeddings('/test.mp3', {
         chunkDurationSec: 10,
         embeddings: [
           {
@@ -321,12 +335,12 @@ describe('IndexStore', () => {
 
   describe('save and load roundtrip', () => {
     test('preserves all data through save/load cycle', async () => {
-      // Use real persistence for this test since usearch needs actual files
+      // Use real persistence for this test
       const realPersistence = new NodeFsPersistence(tempDir);
-      const store = IndexStore.create(realPersistence);
+      const store = await IndexStore.create(realPersistence);
       const model: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
 
-      store.addEmbeddings('/test.mp3', {
+      await store.addEmbeddings('/test.mp3', {
         chunkDurationSec: 10,
         embeddings: [
           {
