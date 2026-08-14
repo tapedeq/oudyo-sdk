@@ -27,9 +27,24 @@ export interface ComputeJobResponse {
   status: ComputeJobStatus;
 }
 
+/**
+ * Per-chunk token data (graphemes, phonemes, phoneme n-grams) returned for
+ * `search_by_lyrics` mode embeddings.
+ */
+export interface TokenChunk {
+  graphemes: string[];
+  phonemes: string[];
+  phonemeNGrams: string[][];
+}
+
 export interface SearchEmbedding {
   vector: number[];
   model: EmbeddingModel;
+  /**
+   * Always populated when `model.mode === 'search_by_lyrics'`, and always
+   * `null` otherwise.
+   */
+  tokens: TokenChunk | null;
 }
 
 export interface SearchResponse {
@@ -40,6 +55,11 @@ export interface SearchResponse {
 export interface ChunkEmbedding {
   start: number;
   vector: number[];
+  /**
+   * Always populated when the embedding model's `mode` is
+   * `search_by_lyrics`, and always `null` otherwise.
+   */
+  tokens: TokenChunk | null;
 }
 
 export interface EmbeddingsWithModel {
@@ -52,6 +72,64 @@ export interface EmbeddingResponse {
   totalMinutes: number;
   chunkDuration: number;
   embeddings: EmbeddingsWithModel[];
+}
+
+/** Raw wire shape of a `TokenChunk` as returned by the API, prior to mapping. */
+interface RawTokenChunk {
+  graphemes: string[];
+  phonemes: string[];
+  phoneme_ngrams: string[][];
+}
+
+/** Raw wire shape of `searchByAudio`/`searchByText` responses, prior to mapping. */
+type RawSearchResponse = Omit<SearchResponse, 'embedding'> & {
+  embedding: Omit<SearchEmbedding, 'tokens'> & { tokens?: RawTokenChunk | null };
+};
+
+/** Raw wire shape of `getJobResult` responses, prior to mapping. */
+type RawEmbeddingResponse = Omit<EmbeddingResponse, 'embeddings'> & {
+  embeddings: (Omit<EmbeddingsWithModel, 'chunks'> & {
+    chunks: (Omit<ChunkEmbedding, 'tokens'> & { tokens?: RawTokenChunk | null })[];
+  })[];
+};
+
+/**
+ * Convert the API's raw `tokens` wire object (or `null`/`undefined`) into a
+ * `TokenChunk`, renaming `phoneme_ngrams` to `phonemeNGrams`.
+ */
+function mapTokenChunk(raw: RawTokenChunk | null | undefined): TokenChunk | null {
+  if (!raw) return null;
+
+  return {
+    graphemes: raw.graphemes,
+    phonemes: raw.phonemes,
+    phonemeNGrams: raw.phoneme_ngrams,
+  };
+}
+
+/** Map a raw `searchByAudio`/`searchByText` response, mapping its embedding's `tokens`. */
+function mapSearchResponse(raw: RawSearchResponse): SearchResponse {
+  return {
+    ...raw,
+    embedding: {
+      ...raw.embedding,
+      tokens: mapTokenChunk(raw.embedding.tokens),
+    },
+  };
+}
+
+/** Map a raw `getJobResult` response, mapping each chunk's `tokens`. */
+function mapEmbeddingResponse(raw: RawEmbeddingResponse): EmbeddingResponse {
+  return {
+    ...raw,
+    embeddings: raw.embeddings.map(embedding => ({
+      ...embedding,
+      chunks: embedding.chunks.map(chunk => ({
+        ...chunk,
+        tokens: mapTokenChunk(chunk.tokens),
+      })),
+    })),
+  };
 }
 
 export class OudyoClient {
@@ -121,7 +199,8 @@ export class OudyoClient {
       body: form,
     });
 
-    return response.json();
+    const data: RawSearchResponse = await response.json();
+    return mapSearchResponse(data);
   }
 
   /**
@@ -141,7 +220,8 @@ export class OudyoClient {
       body: JSON.stringify({text, embedding_type: embeddingModel }),
     });
 
-    return response.json();
+    const data: RawSearchResponse = await response.json();
+    return mapSearchResponse(data);
   }
 
   /**
@@ -154,7 +234,8 @@ export class OudyoClient {
    */
   async getJobResult(id: string) : Promise<EmbeddingResponse> {
     const response = await this.request(`/jobs/${id}`);
-    return response.json();
+    const data: RawEmbeddingResponse = await response.json();
+    return mapEmbeddingResponse(data);
   }
 
   /**
