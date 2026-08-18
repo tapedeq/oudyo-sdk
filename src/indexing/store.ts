@@ -1,6 +1,6 @@
 import { HNSW } from 'hnsw';
 import type { PersistenceAdapter } from './persistence';
-import type { AudioSegment, IndexManifest, IndexStoreConfig } from './types';
+import type { AudioSegment, IndexManifest, IndexStoreConfig, OnSegmentCallback } from './types';
 import type { EmbeddingModel, EmbeddingsWithModel } from '../client';
 
 
@@ -65,8 +65,20 @@ export class IndexStore {
   /**
    * Add all embeddings for one file, as returned by the API.
    * Called by IndexingPipeline, but could also be called directly.
+   *
+   * @param onSegment - Optional callback invoked synchronously once per
+   *   newly-created segment, immediately after it's created and inserted
+   *   into the vector index (before the next chunk is processed). Lets
+   *   external indices (e.g. BM25) observe a segment's id, tokens, and
+   *   model at creation time without IndexStore depending on them. Must be
+   *   fast and non-throwing. `tokens` is `null` for non-`search_by_lyrics`
+   *   chunks — this is normal, not an error.
    */
-  async addEmbeddings(filePath: string, response: {chunkDurationSec: number, embeddings: EmbeddingsWithModel[] }) : Promise<void> {
+  async addEmbeddings(
+    filePath: string,
+    response: {chunkDurationSec: number, embeddings: EmbeddingsWithModel[] },
+    onSegment?: OnSegmentCallback,
+  ) : Promise<void> {
     if (this.manifest.chunkDurationSec === 0) {
       this.manifest.chunkDurationSec = response.chunkDurationSec;
     }
@@ -100,14 +112,16 @@ export class IndexStore {
 
         const vectorIndex = this.segments.length;  // monotonically increasing label
         await index.addPoint(vectorIndex, new Float32Array(chunk.vector));
-        this.segments.push({
+        const segment: AudioSegment = {
           segmentId: crypto.randomUUID(),
           filePath,
           offsetSec: chunk.start,
           durationSec: this.manifest.chunkDurationSec,
           model,
           vectorIndex,
-        });
+        };
+        this.segments.push(segment);
+        onSegment?.(segment, chunk.tokens, model);
       }
     }
   }

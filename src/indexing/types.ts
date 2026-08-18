@@ -1,4 +1,17 @@
-import type { EmbeddingModel } from '../client';
+import type { EmbeddingModel, TokenChunk } from '../client';
+
+/**
+ * Invoked once per newly-created segment inside `IndexStore.addEmbeddings()`
+ * (directly, or forwarded via `IndexingPipeline`'s `IndexingOptions`), so
+ * external indices (e.g. BM25) can observe a segment's id, tokens, and model
+ * at creation time without `IndexStore` depending on them. Must be fast and
+ * non-throwing - it fires synchronously inside the insertion loop.
+ */
+export type OnSegmentCallback = (
+  segment: AudioSegment,
+  tokens: TokenChunk | null,
+  model: EmbeddingModel,
+) => void;
 
 export interface AudioSegment {
   segmentId: string;    // uuid, stable forever
