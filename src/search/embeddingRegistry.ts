@@ -1,16 +1,16 @@
 import type { PersistenceAdapter } from "../indexing";
-import type { AudioSegment, DataFields, Document, Index, Registry } from "./types";
+import type { AudioSegment, DataFields, Document, Index } from "./types";
 
 
 export class EmbeddingRegistry {
   private documents: Map<string, Document> = new Map<string, Document>();
   private listeners: Index[] = [];
 
-  create(filePath: string, offsetMs: number, durationMs: number, fields: DataFields) {
+  async create(filePath: string, offsetMs: number, durationMs: number, fields: DataFields) {
     const id = crypto.randomUUID();
     const doc = {filePath, offsetMs, durationMs, fields};
     this.documents.set(id, doc);
-    this.listeners.map((l) => l.notify(doc));
+    await Promise.all(this.listeners.map((l) => l.notify(id, doc)));
   };
 
   get(id: string) : Document | undefined {

@@ -45,6 +45,6 @@ export interface RankedHit {
 }
 
 export interface Index {
-  notify: (doc: Document) => void;
-  search: (query: SearchQuery, k: number) => RankedHit[];
+  notify: (id: string, doc: Document) => void | Promise<void>;
+  search: (query: SearchQuery, k: number) => RankedHit[] | Promise<RankedHit[]>;
 }

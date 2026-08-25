@@ -31,11 +31,11 @@ export class SearchContext {
     this.indexes.push(index);
   }
 
-  search(query: SearchQuery, options: SearchOptions) : RankedHit[] {
-    const results = this.indexes.map(
-      (idx: Index) => {
-        return idx.search(query, options.k || 25)
-      }
+  async search(query: SearchQuery, options: SearchOptions) : Promise<RankedHit[]> {
+    const results = await Promise.all(
+      this.indexes.map(
+        (idx: Index) => idx.search(query, options.k || 25)
+      )
     )
     return fuse(results, {weights: this.options.weights, k: 60})
   }

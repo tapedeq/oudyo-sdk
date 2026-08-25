@@ -4,7 +4,7 @@ import type { Document, Index, LyricsTokens, RankedHit, SearchQuery } from "./ty
 export class TokenIndex implements Index {
   constructor(private key: keyof LyricsTokens) {}
 
-  notify (doc: Document) {
+  notify (id: string, doc: Document) {
     if (doc.fields.lyricsTokens?.[this.key]) {
       // TODO: add token to bm25 index
     }

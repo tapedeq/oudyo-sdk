@@ -1,6 +1,6 @@
 import { LyricsSearchContext, SearchContext, type SearchOptions } from "./searchContext";
 import type { OudyoClient, SearchResponse, TokenChunk } from "../client";
-import type { Candidate, Hit, LyricsTokens } from "./types";
+import type { Candidate, Hit, LyricsTokens, SearchResult } from "./types";
 import type { EmbeddingModel } from "../client";
 import type { PersistenceAdapter } from "../indexing";
 import { spaceId } from "./spaceId";
@@ -43,7 +43,7 @@ export class OudyoSearchClient {
       }
 
       for (const chunk of embedding.chunks) {
-        context.registry.create(
+        await context.registry.create(
           path,
           1000*chunk.start,
           1000*embeddingResponse.chunkDuration,
@@ -87,7 +87,7 @@ export class OudyoSearchClient {
       vector: queryResponse.embedding.vector,
       tokens: this.unifyTokens(queryResponse.embedding.tokens),
     }
-    const hits = context.search(searchQuery, options);
+    const hits = await context.search(searchQuery, options);
 
     const aggregator = new Map<string, Candidate>();
     for (const hit of hits) {
