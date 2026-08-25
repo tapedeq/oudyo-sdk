@@ -1,7 +1,7 @@
 import { fuse } from "../indexing";
 import { EmbeddingRegistry } from "./embeddingRegistry";
 import { TokenIndex } from "./tokenIndex";
-import type { Index, RankedHit, SearchQuery } from "./types";
+import type { Index, LyricsTokens, RankedHit, SearchQuery } from "./types";
 import { VectorIndex } from "./vectorIndex";
 
 interface SearchContextOptions {
@@ -43,7 +43,8 @@ export class SearchContext {
 
 export class LyricsSearchContext extends SearchContext {
   initializeIndices(): void {
-    for (const key of ["graphemes", "phonemes", "phonemeNGrams"]) {
+    const keys: (keyof LyricsTokens)[] = ["graphemes", "phonemes", "phonemeNGrams"];
+    for (const key of keys) {
       const index = new TokenIndex(key);
       this.registry.register(index);
       this.indexes.push(index)
