@@ -29,9 +29,14 @@ export class OudyoSearchClient {
   }
 
   async indexFile(blob: Blob, path: string, models: EmbeddingModel[], onComplete: (path: string, numChunks: number, skipped: boolean) => void) {
-    // TODO: how can we figure out if the file should be skipped?
-    const skipped = false;
-    const indexResponse = await this.apiClient.indexAudio(blob, models);
+    const missingModels = this.missingModels(path, models);
+    let skipped = false;
+    if (missingModels.length === 0) {
+      onComplete(path, 0, true);
+    } else if (missingModels.length < models.length) {
+      skipped = true;
+    }
+    const indexResponse = await this.apiClient.indexAudio(blob, missingModels);
     const embeddingResponse = await this.apiClient.waitForJob(indexResponse.id);
 
     let numChunks = 0;
@@ -132,5 +137,14 @@ export class OudyoSearchClient {
       };
     }
     return undefined;
+  }
+
+  private missingModels(filePath: string, models: EmbeddingModel[]): EmbeddingModel[] {
+    return models.filter(
+      (model) => {
+        const context = this.registries.get(spaceId(model));
+        return !context || !context.registry.hasFile(filePath);
+      }
+    )
   }
 }

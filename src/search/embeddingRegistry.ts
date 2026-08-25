@@ -34,6 +34,10 @@ export class EmbeddingRegistry {
     return [...new Set(values)];
   }
 
+  hasFile(filePath: string) : boolean {
+    return this.listFiles().includes(filePath);
+  }
+
   register(index: Index) {
     this.listeners.push(index);
   }
