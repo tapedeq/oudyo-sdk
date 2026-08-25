@@ -1,6 +1,36 @@
 import type { Document, Index, LyricsTokens, RankedHit, SearchQuery } from "./types";
 
 /**
+ * `Index` implementation over a single lyric token space (graphemes,
+ * phonemes, or phoneme n-grams — see `LyricsTokens`). Wraps a private
+ * `BM25Index` as its core scoring implementation; `TokenIndex` itself is
+ * only responsible for adapting `Document`/`SearchQuery` shapes to the
+ * plain id/tokens shape `BM25Index` expects.
+ */
+export class TokenIndex implements Index {
+  private readonly bm25: BM25Index;
+
+  constructor(private key: keyof LyricsTokens, params?: BM25Params) {
+    this.bm25 = new BM25Index(params);
+  }
+
+  notify(id: string, doc: Document): void {
+    const tokens = doc.fields.lyricsTokens?.[this.key];
+    if (tokens) {
+      this.bm25.addDocument(id, tokens);
+    }
+  }
+
+  search(query: SearchQuery, k: number): RankedHit[] {
+    const tokens = query.tokens?.[this.key];
+    if (!tokens) return [];
+    return this.bm25.search(tokens, { limit: k });
+  }
+}
+
+// private BM25Index implementation below
+
+/**
  * Configurable BM25 parameters. Defaults match common Lucene/Elasticsearch
  * defaults (k1 = 1.2, b = 0.75).
  */
@@ -211,30 +241,3 @@ class BM25Index {
   }
 }
 
-/**
- * `Index` implementation over a single lyric token space (graphemes,
- * phonemes, or phoneme n-grams — see `LyricsTokens`). Wraps a private
- * `BM25Index` as its core scoring implementation; `TokenIndex` itself is
- * only responsible for adapting `Document`/`SearchQuery` shapes to the
- * plain id/tokens shape `BM25Index` expects.
- */
-export class TokenIndex implements Index {
-  private readonly bm25: BM25Index;
-
-  constructor(private key: keyof LyricsTokens, params?: BM25Params) {
-    this.bm25 = new BM25Index(params);
-  }
-
-  notify(id: string, doc: Document): void {
-    const tokens = doc.fields.lyricsTokens?.[this.key];
-    if (tokens) {
-      this.bm25.addDocument(id, tokens);
-    }
-  }
-
-  search(query: SearchQuery, k: number): RankedHit[] {
-    const tokens = query.tokens?.[this.key];
-    if (!tokens) return [];
-    return this.bm25.search(tokens, { limit: k });
-  }
-}
