@@ -1,0 +1,57 @@
+import { fuse } from "../indexing";
+import { EmbeddingRegistry } from "./embeddingRegistry";
+import { TokenIndex } from "./tokenIndex";
+import type { Index, RankedHit, SearchQuery } from "./types";
+import { VectorIndex } from "./vectorIndex";
+
+interface SearchContextOptions {
+  weights?: number[];
+  version: string;
+}
+
+export interface SearchOptions {
+  k?: number;
+}
+
+export class SearchContext {
+  public registry: EmbeddingRegistry = new EmbeddingRegistry();
+  protected indexes: Index[] = [];
+
+  constructor(readonly options: SearchContextOptions) {
+    this.initializeIndices();
+  };
+
+  /*
+   * Need special index logic (e.g. lyrics search)?
+   * Override this method
+   */
+  initializeIndices() {
+    const index = new VectorIndex();
+    this.registry.register(index);
+    this.indexes.push(index);
+  }
+
+  search(query: SearchQuery, options: SearchOptions) : RankedHit[] {
+    const results = this.indexes.map(
+      (idx: Index) => {
+        return idx.search(query, options.k || 25)
+      }
+    )
+    return fuse(results, {weights: this.options.weights, k: 60})
+  }
+}
+
+export class LyricsSearchContext extends SearchContext {
+  initializeIndices(): void {
+    for (const key of ["graphemes", "phonemes", "phonemeNGrams"]) {
+      const index = new TokenIndex(key);
+      this.registry.register(index);
+      this.indexes.push(index)
+    }
+    const index = new VectorIndex();
+    this.registry.register(index);
+    this.indexes.push(index);
+
+    this.options.weights = [1, 1, 1, 0.4];
+  }
+}
