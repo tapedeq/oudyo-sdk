@@ -1,2 +1,2 @@
 export * from './client';
-export * from './indexing';
+export * from './search';

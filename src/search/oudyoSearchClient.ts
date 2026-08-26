@@ -2,13 +2,13 @@ import { LyricsSearchContext, SearchContext, type SearchOptions } from "./search
 import type { OudyoClient, SearchResponse, TokenChunk } from "../client";
 import type { Candidate, Hit, LyricsTokens, SearchResult } from "./types";
 import type { EmbeddingModel } from "../client";
-import type { PersistenceAdapter } from "../indexing";
 import { parseSpaceId, spaceId } from "./spaceId";
 import { flattenNGrams } from "./flattenNGrams";
+import type { PersistenceAdapter } from "./persistenceAdapter";
 import { ScopedPersistenceAdapter } from "./persistenceAdapter";
 
 export class OudyoSearchClient {
-  protected registries: Map<string, SearchContext> = new Map<string, SearchContext>();
+  private registries: Map<string, SearchContext> = new Map<string, SearchContext>();
 
   constructor(readonly apiClient: OudyoClient) {}
 
@@ -139,6 +139,10 @@ export class OudyoSearchClient {
 
   async load(persistenceAdapter: PersistenceAdapter) {
     const data = await persistenceAdapter.read("manifest.json");
+    if (!data) {
+      console.error("Could not find manifest.json");
+      return
+    }
     const json = new TextDecoder().decode(data);
     const manifest = JSON.parse(json);
     if (manifest.formatVersion !== "1") {

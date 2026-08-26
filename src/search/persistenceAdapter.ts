@@ -60,5 +60,5 @@ export class NodeFsPersistence implements PersistenceAdapter {
 
   resolve(path: string): string {
     return this.join(this.baseDir, path);
+  }
 }
-

@@ -22,9 +22,9 @@
       "types": "./dist/client/index.d.mts",
       "import": "./dist/client/index.mjs"
     },
-    "./indexing": {
-      "types": "./dist/indexing/index.d.mts",
-      "import": "./dist/indexing/index.mjs"
+    "./search": {
+      "types": "./dist/search/index.d.mts",
+      "import": "./dist/search/index.mjs"
     },
     "./package.json": "./package.json"
   },
@@ -38,6 +38,7 @@
     "test:ci": "vitest --run",
     "typecheck": "tsc --noEmit",
     "release": "bumpp",
+    "typedoc": "typedoc",
     "prepublishOnly": "pnpm run build"
   },
   "devDependencies": {
@@ -45,6 +46,7 @@
     "@typescript/native-preview": "7.0.0-dev.20260509.2",
     "bumpp": "^11.1.0",
     "tsdown": "^0.22.0",
+    "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
     "vitest": "^4.1.5"
   },

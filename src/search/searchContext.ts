@@ -1,8 +1,8 @@
-import { fuse } from "../indexing";
 import { EmbeddingRegistry } from "./embeddingRegistry";
 import { TokenIndex } from "./tokenIndex";
 import type { Index, LyricsTokens, RankedHit, SearchQuery } from "./types";
 import { VectorIndex } from "./vectorIndex";
+import { fuse } from "./rrf";
 
 interface SearchContextOptions {
   weights?: number[];
@@ -10,7 +10,7 @@ interface SearchContextOptions {
 }
 
 export interface SearchOptions {
-  k?: number;
+  numCandidates?: number;
 }
 
 export class SearchContext {
@@ -31,13 +31,13 @@ export class SearchContext {
     this.indexes.push(index);
   }
 
-  async search(query: SearchQuery, options: SearchOptions) : Promise<RankedHit[]> {
+  async search(query: SearchQuery, options: SearchOptions): Promise<RankedHit[]> {
     const results = await Promise.all(
       this.indexes.map(
-        (idx: Index) => idx.search(query, options.k || 25)
+        (idx: Index) => idx.search(query, options.numCandidates || 25)
       )
     )
-    return fuse(results, {weights: this.options.weights, k: 60})
+    return fuse(results, { weights: this.options.weights, k: 60 })
   }
 }
 

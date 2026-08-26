@@ -1,6 +1,7 @@
-import type { PersistenceAdapter } from "../indexing";
 import type { AudioSegment, DataFields, Document, Index } from "./types";
+
 import { sleep } from "./utils";
+import type { PersistenceAdapter } from "./persistenceAdapter";
 
 
 export class EmbeddingRegistry {
