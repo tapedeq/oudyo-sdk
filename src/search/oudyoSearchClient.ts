@@ -3,8 +3,9 @@ import type { OudyoClient, SearchResponse, TokenChunk } from "../client";
 import type { Candidate, Hit, LyricsTokens, SearchResult } from "./types";
 import type { EmbeddingModel } from "../client";
 import type { PersistenceAdapter } from "../indexing";
-import { spaceId } from "./spaceId";
+import { parseSpaceId, spaceId } from "./spaceId";
 import { flattenNGrams } from "./flattenNGrams";
+import { ScopedPersistenceAdapter } from "./persistenceAdapter";
 
 export class OudyoSearchClient {
   protected registries: Map<string, SearchContext> = new Map<string, SearchContext>();
@@ -121,11 +122,47 @@ export class OudyoSearchClient {
     return { id: queryResponse.id, candidates }
   }
 
-  save(persistenceAdapter: PersistenceAdapter) {
-    // TODO: Implement save
+  async save(persistenceAdapter: PersistenceAdapter) {
+    for (const [key, context] of this.registries.entries()) {
+      const scopedPersistenceAdapter = new ScopedPersistenceAdapter(persistenceAdapter, key);
+      await context.registry.save(scopedPersistenceAdapter);
+    }
+
+    const manifest = {
+      formatVersion: "1",
+      spaceIds: Array.from(this.registries.keys())
+    }
+    const json = JSON.stringify(manifest);
+    const data = new TextEncoder().encode(json);
+    await persistenceAdapter.write("manifest.json", data);
   }
-  load(persistenceAdapter: PersistenceAdapter) {
-    // TODO: implement load
+
+  async load(persistenceAdapter: PersistenceAdapter) {
+    const data = await persistenceAdapter.read("manifest.json");
+    const json = new TextDecoder().decode(data);
+    const manifest = JSON.parse(json);
+    if (manifest.formatVersion !== "1") {
+      throw new Error("Invalid manifest format");
+    }
+
+    for (const key of manifest.spaceIds) {
+      const scopedPersistenceAdapter = new ScopedPersistenceAdapter(persistenceAdapter, key);
+      const model = parseSpaceId(key);
+
+      if (!this.registries.has(key)) {
+        if (model.mode === "search_by_lyrics") {
+          this.registries.set(key, new LyricsSearchContext({version: model.version}));
+        } else {
+          this.registries.set(key, new SearchContext({version: model.version}));
+        }
+      }
+
+      const context = this.registries.get(key);
+      if (!context) {
+        throw new Error(`Context for ${key} does not exist although it was created.`)
+      }
+      await context.registry.load(scopedPersistenceAdapter);
+    }
   }
 
   private unifyTokens(tokens: TokenChunk | undefined | null) : LyricsTokens | undefined {

@@ -1,5 +1,6 @@
 import type { PersistenceAdapter } from "../indexing";
 import type { AudioSegment, DataFields, Document, Index } from "./types";
+import { sleep } from "./utils";
 
 
 export class EmbeddingRegistry {
@@ -42,11 +43,29 @@ export class EmbeddingRegistry {
     this.listeners.push(index);
   }
 
-  save(persistanceAdapter: PersistenceAdapter) {
-    // TODO: implement save
+  async save(persistanceAdapter: PersistenceAdapter) {
+    const entries = Array.from(this.documents.entries())
+    const json = JSON.stringify(entries);
+    const data = new TextEncoder().encode(json)
+    await persistanceAdapter.write("documents.json", data);
   }
 
-  load(persistanceAdapter: PersistenceAdapter) {
-    // TODO: implement load
+  async load(persistanceAdapter: PersistenceAdapter) {
+    const bytes = await persistanceAdapter.read("documents.json");
+    if (bytes === null) {
+      console.error("Attempting to load non-existent index");
+      return;
+    }
+    const json = new TextDecoder().decode(bytes);
+    const entries: [string, Document][] = await JSON.parse(json);
+    this.documents = new Map(entries);
+
+    // Re-index all files
+    for (const entry of entries) {
+      for (const idx of this.listeners) {
+        await idx.notify(...entry);
+        await sleep(0);  // To allow other processes
+      }
+    }
   }
 }

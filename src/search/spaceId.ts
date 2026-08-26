@@ -2,11 +2,11 @@ import type { EmbeddingModel, EmbeddingMode } from '../client';
 
 
 export function spaceId(model: EmbeddingModel) : string {
-  return `${model.mode}:${model.version}`
+  return `${model.mode}__${model.version}`
 }
 
 export function parseSpaceId(id: string) : EmbeddingModel {
-  const re = /^(?<mode>search_by_lyrics|search_by_example|search_by_description):(?<version>v\d+(\.\d+)?(\.\d+)?)$/;
+  const re = /^(?<mode>search_by_lyrics|search_by_example|search_by_description)__(?<version>v\d+(\.\d+)?(\.\d+)?)$/;
   const match = id.match(re);
   if (!match?.groups) {
     throw new Error(`Missing fields in id ${id}`);
