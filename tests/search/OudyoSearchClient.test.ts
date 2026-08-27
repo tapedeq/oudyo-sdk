@@ -3,9 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach, Mocked } from "vitest"
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EmbeddingModel, EmbeddingsWithModel, OudyoClient } from "../../src/client";
+import { EmbeddingMode, EmbeddingModel, EmbeddingsWithModel, OudyoClient } from "../../src/client";
 
-import { embeddingResponseFactory } from "./OudyoSearchClient.factories";
+import { chunkEmbeddingFactory, embeddingResponseFactory, embeddingsWithModelFactory, searchResponseFactory } from "./OudyoSearchClient.factories";
 import { OudyoSearchClient } from "../../src";
 
 
@@ -33,52 +33,200 @@ describe("OudyoSearchClient", () => {
       { mode: 'search_by_description', version: '1' },
       { mode: 'search_by_lyrics', version: '1' },
     ];
+
+    embeddingResponseFactory.rewindSequence();
+    embeddingsWithModelFactory.rewindSequence();
+    chunkEmbeddingFactory.rewindSequence();
   })
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   })
 
+  const indexSome = async (client: OudyoSearchClient, mode: EmbeddingMode, count: number) => {
+    const embeddingResponses = embeddingResponseFactory.buildList(count, {}, {transient: { mode }});
+
+    let idx = 1;
+    let indexAudio = mockClient.indexAudio;
+    let waitForJob = mockClient.waitForJob;
+    for (const resp of embeddingResponses) {
+      indexAudio = indexAudio.mockResolvedValueOnce({id: `job-${idx}`, status: "processing"});
+      waitForJob = waitForJob.mockResolvedValueOnce(resp);
+      idx += 1;
+    }
+
+    for (let i=1; i<=count; i++) {
+      await client.indexFile(new Blob([`audio${i}`]), `song-${i}.wav`, [{mode: mode, version: "1"}]);
+    }
+  }
+
   describe("search by description", () => {
-    it("returns the best match for a text query", () => {});
-    it("rejects a blob query", () => {});
+    const descModel: EmbeddingModel = {mode: "search_by_description", version: "1"}
+
+    it("returns the best match for a text query", async () => {
+      // Arrange 
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([descModel]);
+      await indexSome(client, "search_by_description", 2);
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: "search_by_description", idx: 3}});
+      mockClient.searchByText.mockResolvedValue(searchResponse);
+
+      // Act
+      const result = await client.search(descModel, "some text");
+
+      // Assert
+      expect(result.candidates[0].filePath).toBe("song-1.wav");
+      expect(result.candidates[0].hits[0].offsetMs).toEqual(15000)
+    });
+
+    it("rejects a blob query", async () => {
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([descModel]);
+
+      expect(client.search(descModel, new Blob(["audio"]))).rejects.toThrow();
+    });
 
     it("indexes all chunks", async () => {
       // Arrange
-      const descModel: EmbeddingModel = {mode: "search_by_description", version: "1"}
       const client = new OudyoSearchClient(mockClient);
-      client.initialize([descModel])
-      const embeddingResponses = embeddingResponseFactory.buildList(2, {}, {
-        transient: { mode: "search_by_description" }
-      })
-      mockClient.indexAudio
-        .mockResolvedValueOnce({id: "job-1", status: "processing"})
-        .mockResolvedValueOnce({id: "job-2", status: "processing"});
-      mockClient.waitForJob
-        .mockResolvedValue(embeddingResponses[0])
-        .mockResolvedValue(embeddingResponses[1])
+      client.initialize([descModel]);
 
       // Act
-      const onComplete = vi.fn();
-      await client.indexFile(new Blob(["audio1"]), "song1.wav", [descModel], onComplete)
-      await client.indexFile(new Blob(["audio2"]), "song2.wav", [descModel], onComplete)
+      await indexSome(client, descModel.mode, 2);
 
+      // Assert
       expect(client.countChunks(descModel)).toEqual(10);
     });
 
-    it("returns no more matches than were requested", () => {});
-    it("returns no more matches than were actually indexed", () => {});
+    it("returns no more matches than were requested", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([descModel]);
+      await indexSome(client, "search_by_description", 2);
+
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: "search_by_description", idx: 3}});
+      mockClient.searchByText.mockResolvedValue(searchResponse);
+
+      // Act
+      const NUM_CANDIDATES = 5;
+      const result = await client.search(descModel, "some text", {numCandidates: NUM_CANDIDATES});
+
+      // Assert
+      const allMatches = result.candidates
+        .map(
+          (c) => c.hits.length
+        )
+        .reduce((a, b) => a+b)
+      expect(allMatches).toEqual(NUM_CANDIDATES);
+    });
+
+    it("returns no more matches than were actually indexed", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([descModel]);
+      await indexSome(client, "search_by_description", 2);
+
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: "search_by_description", idx: 3}});
+      mockClient.searchByText.mockResolvedValue(searchResponse);
+
+      // Act
+      const NUM_CANDIDATES = 50;
+      const result = await client.search(descModel, "some text", {numCandidates: NUM_CANDIDATES});
+
+      // Assert
+      const allMatches = result.candidates
+        .map(
+          (c) => c.hits.length
+        )
+        .reduce((a, b) => a+b)
+      expect(allMatches).toEqual(client.countChunks(descModel));
+    });
   })
+
   describe("search by example", () => {
-    let chunks: EmbeddingsWithModel[];
-    it("returns the best match for a blob query", () => {});
-    it("rejects a text query", () => {});
-    it("indexes all chunks", () => {});
-    it("returns no more matches than were requested", () => {});
-    it("returns no more matches than were actually indexed", () => {});
+    const exModel: EmbeddingModel = {mode: "search_by_example", version: "1"};
+
+    it("returns the best match for a blob query", async () => {
+      // Arrange 
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([exModel]);
+      await indexSome(client, "search_by_example", 2);
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: "search_by_example", idx: 3}});
+      mockClient.searchByAudio.mockResolvedValue(searchResponse);
+
+      // Act
+      const result = await client.search(exModel, new Blob(["audio"]));
+
+      // Assert
+      expect(result.candidates[0].filePath).toBe("song-1.wav");
+      expect(result.candidates[0].hits[0].offsetMs).toEqual(15000)
+    });
+
+    it("rejects a text query", () => {
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([exModel]);
+
+      expect(client.search(exModel, "some text")).rejects.toThrow();
+    });
+
+    it("indexes all chunks", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([exModel]);
+
+      // Act
+      await indexSome(client, exModel.mode, 2);
+
+      // Assert
+      expect(client.countChunks(exModel)).toEqual(10);
+    });
+
+    it("returns no more matches than were requested", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([exModel]);
+      await indexSome(client, exModel.mode, 2);
+
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: exModel.mode, idx: 3}});
+      mockClient.searchByAudio.mockResolvedValue(searchResponse);
+
+      // Act
+      const NUM_CANDIDATES = 5;
+      const result = await client.search(exModel, new Blob(["audio"]), {numCandidates: NUM_CANDIDATES});
+
+      // Assert
+      const allMatches = result.candidates
+        .map(
+          (c) => c.hits.length
+        )
+        .reduce((a, b) => a+b)
+      expect(allMatches).toEqual(NUM_CANDIDATES);
+    });
+
+    it("returns no more matches than were actually indexed", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([exModel]);
+      await indexSome(client, exModel.mode, 2);
+
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: exModel.mode, idx: 3}});
+      mockClient.searchByAudio.mockResolvedValue(searchResponse);
+
+      // Act
+      const NUM_CANDIDATES = 50;
+      const result = await client.search(exModel, new Blob(["audio"]), {numCandidates: NUM_CANDIDATES});
+
+      // Assert
+      const allMatches = result.candidates
+        .map(
+          (c) => c.hits.length
+        )
+        .reduce((a, b) => a+b)
+      expect(allMatches).toEqual(client.countChunks(exModel));
+    });
   })
+
   describe("search by lyrics", () => {
-    let chunks: EmbeddingsWithModel[];
     it("returns the best match for a text query", () => {});
     it("rejects a blob query", () => {});
     it("indexes only chunks that actually have tokens", () => {});

@@ -29,10 +29,10 @@ export class OudyoSearchClient {
     }
   }
 
-  async indexFile(blob: Blob, path: string, models: EmbeddingModel[], onComplete: (path: string, numChunks: number, skipped: boolean) => void) {
+  async indexFile(blob: Blob, path: string, models: EmbeddingModel[], onComplete?: (path: string, numChunks: number, skipped: boolean) => void) {
     const missingModels = this.missingModels(path, models);
     let skipped = false;
-    if (missingModels.length === 0) {
+    if (missingModels.length === 0 && onComplete) {
       onComplete(path, 0, true);
     } else if (missingModels.length < models.length) {
       skipped = true;
@@ -61,7 +61,7 @@ export class OudyoSearchClient {
       }
       numChunks += embedding.chunks.length;
     }
-    onComplete(path, numChunks, skipped);
+    onComplete && onComplete(path, numChunks, skipped);
   }
 
   listFiles(model: EmbeddingModel) : string[] {
@@ -78,7 +78,7 @@ export class OudyoSearchClient {
     return context.registry.list().length;
   }
 
-  async search(model: EmbeddingModel, query: string | Blob, options: SearchOptions) : Promise<SearchResult> {
+  async search(model: EmbeddingModel, query: string | Blob, options?: SearchOptions) : Promise<SearchResult> {
     const context = this.registries.get(spaceId(model));
     if (!context)
       throw new Error(`No indexing for ${spaceId(model)}.`)
@@ -100,7 +100,10 @@ export class OudyoSearchClient {
       vector: queryResponse.embedding.vector,
       tokens: this.unifyTokens(queryResponse.embedding.tokens),
     }
-    const hits = await context.search(searchQuery, options);
+    const hits = await context.search(
+      searchQuery,
+      { numCandidates: options?.numCandidates || 25 }
+    );
 
     const aggregator = new Map<string, Candidate>();
     for (const hit of hits) {
@@ -122,7 +125,7 @@ export class OudyoSearchClient {
         aggregator.set(doc.filePath, record);
       }
     }
-    const maxScore = (candidate: Candidate) => -Math.max(...candidate.hits.map((hit: Hit) => hit.score));
+    const maxScore = (candidate: Candidate) => Math.max(...candidate.hits.map((hit: Hit) => hit.score));
     const candidates =  Array.from(aggregator.values()).sort(
       (a, b) => maxScore(b) - maxScore(a)
     );

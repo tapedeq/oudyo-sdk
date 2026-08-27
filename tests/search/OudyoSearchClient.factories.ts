@@ -1,6 +1,5 @@
 import { Factory } from "fishery";
-import { ChunkEmbedding, EmbeddingResponse, EmbeddingsWithModel } from "../../src/client";
-import type { EmbeddingMode } from "../../src/client";
+import { type SearchEmbedding, type ChunkEmbedding, type EmbeddingMode, type EmbeddingResponse, type EmbeddingsWithModel, type SearchResponse } from "../../src/client";
 
 export const embeddingResponseFactory = Factory.define<EmbeddingResponse, {mode?: EmbeddingMode}>(({ params, transientParams }) => {
   return {
@@ -15,6 +14,22 @@ export const embeddingResponseFactory = Factory.define<EmbeddingResponse, {mode?
         }
       })
     ]
+  }
+});
+
+export const searchResponseFactory = Factory.define<SearchResponse,{mode?: EmbeddingMode, idx?: number}>(({ sequence, transientParams }) => {
+  return {
+    id: `${sequence}`,
+    embedding: searchEmbeddingFactory.build({}, { transient: transientParams })
+  }
+})
+
+export const searchEmbeddingFactory = Factory.define<SearchEmbedding,{mode?: EmbeddingMode, idx?: number}>(( { transientParams }) => {
+  const vector = makeVector(transientParams?.idx || 0);
+  return {
+    vector,
+    model: { mode: transientParams?.mode || "search_by_description", version: "1"},
+    tokens: null
   }
 })
 
