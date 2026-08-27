@@ -71,6 +71,13 @@ export class OudyoSearchClient {
     return context.registry.listFiles();
   }
 
+  countChunks(model: EmbeddingModel) : number {
+    const context = this.registries.get(spaceId(model));
+    if (!context)
+      throw new Error(`No indexing for ${spaceId(model)}.`)
+    return context.registry.list().length;
+  }
+
   async search(model: EmbeddingModel, query: string | Blob, options: SearchOptions) : Promise<SearchResult> {
     const context = this.registries.get(spaceId(model));
     if (!context)
