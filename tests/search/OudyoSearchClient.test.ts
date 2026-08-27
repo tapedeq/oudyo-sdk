@@ -42,23 +42,30 @@ describe("OudyoSearchClient", () => {
   describe("search by description", () => {
     it("returns the best match for a text query", () => {});
     it("rejects a blob query", () => {});
+
     it("indexes all chunks", async () => {
       // Arrange
       const descModel: EmbeddingModel = {mode: "search_by_description", version: "1"}
       const client = new OudyoSearchClient(mockClient);
       client.initialize([descModel])
-      const embeddingResponse = embeddingResponseFactory.build({}, {
+      const embeddingResponses = embeddingResponseFactory.buildList(2, {}, {
         transient: { mode: "search_by_description" }
       })
-      mockClient.indexAudio.mockResolvedValue({id: "job-1", status: "processing"});
-      mockClient.waitForJob.mockResolvedValue(embeddingResponse);
+      mockClient.indexAudio
+        .mockResolvedValueOnce({id: "job-1", status: "processing"})
+        .mockResolvedValueOnce({id: "job-2", status: "processing"});
+      mockClient.waitForJob
+        .mockResolvedValue(embeddingResponses[0])
+        .mockResolvedValue(embeddingResponses[1])
 
       // Act
       const onComplete = vi.fn();
-      await client.indexFile(new Blob(["audio"]), "song.wav", [descModel], onComplete)
+      await client.indexFile(new Blob(["audio1"]), "song1.wav", [descModel], onComplete)
+      await client.indexFile(new Blob(["audio2"]), "song2.wav", [descModel], onComplete)
 
-      expect(client.countChunks(descModel)).toEqual(5);
+      expect(client.countChunks(descModel)).toEqual(10);
     });
+
     it("returns no more matches than were requested", () => {});
     it("returns no more matches than were actually indexed", () => {});
   })
