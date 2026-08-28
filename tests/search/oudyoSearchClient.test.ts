@@ -83,7 +83,7 @@ describe("OudyoSearchClient", () => {
       const client = new OudyoSearchClient(mockClient);
       client.initialize([descModel]);
 
-      expect(client.search(descModel, new Blob(["audio"]))).rejects.toThrow();
+      await expect(client.search(descModel, new Blob(["audio"]))).rejects.toThrow();
     });
 
     it("indexes all chunks", async () => {
@@ -162,11 +162,11 @@ describe("OudyoSearchClient", () => {
       expect(result.candidates[0].hits[0].offsetMs).toEqual(15000)
     });
 
-    it("rejects a text query", () => {
+    it("rejects a text query", async () => {
       const client = new OudyoSearchClient(mockClient);
       client.initialize([exModel]);
 
-      expect(client.search(exModel, "some text")).rejects.toThrow();
+      await expect(client.search(exModel, "some text")).rejects.toThrow();
     });
 
     it("indexes all chunks", async () => {
