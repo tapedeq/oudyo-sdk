@@ -3,9 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach, Mocked } from "vitest"
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EmbeddingMode, EmbeddingModel, EmbeddingsWithModel, OudyoClient } from "../../src/client";
+import { EmbeddingMode, EmbeddingModel, OudyoClient } from "../../src/client";
 
-import { chunkEmbeddingFactory, embeddingResponseFactory, embeddingsWithModelFactory, searchResponseFactory } from "./OudyoSearchClient.factories";
+import { chunkEmbeddingFactory, embeddingResponseFactory, embeddingsWithModelFactory, searchResponseFactory } from "./factories";
 import { OudyoSearchClient } from "../../src";
 
 
