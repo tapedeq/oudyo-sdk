@@ -32,8 +32,9 @@ export class OudyoSearchClient {
   async indexFile(blob: Blob, path: string, models: EmbeddingModel[], onComplete?: (path: string, numChunks: number, skipped: boolean) => void) {
     const missingModels = this.missingModels(path, models);
     let skipped = false;
-    if (missingModels.length === 0 && onComplete) {
-      onComplete(path, 0, true);
+    if (missingModels.length === 0) {
+      onComplete?.(path, 0, true);
+      return;
     } else if (missingModels.length < models.length) {
       skipped = true;
     }

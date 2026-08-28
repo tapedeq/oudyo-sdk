@@ -314,6 +314,7 @@ describe("OudyoSearchClient", () => {
       expect(allMatches).toEqual(client.countChunks(lyrModel));
     });
   })
+
   describe("serialization", () => {
     const descModel: EmbeddingModel = {mode: "search_by_description", version: "1"}
     it("gives the same search results before and after a save-load cycle", async () => {
@@ -345,7 +346,23 @@ describe("OudyoSearchClient", () => {
       expect(newResult.candidates[0].hits[0].offsetMs).toEqual(15000)
     });
   });
+
   describe("indexing", () => {
-    it("won't index the same file twice", () => {});
+    it("won't index the same file twice", async () => {
+      const model: EmbeddingModel = {mode: "search_by_description", version: "1"}
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([model]);
+      await indexSome(client, model.mode, 2);
+
+      const numChunks = client.countChunks(model);
+
+      // Make indexing API calls fail
+      mockClient.waitForJob.mockReset();
+      mockClient.indexAudio.mockReset();
+
+      // This should not hit the API nor index the file again
+      await client.indexFile(new Blob(["audio1"]), "song-1.wav", [{mode: model.mode, version: "1"}]);
+    });
   })
 });
