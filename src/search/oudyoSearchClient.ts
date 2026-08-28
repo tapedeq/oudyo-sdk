@@ -10,7 +10,7 @@ import { ScopedPersistenceAdapter } from "./persistenceAdapter";
 export class OudyoSearchClient {
   private registries: Map<string, SearchContext> = new Map<string, SearchContext>();
 
-  constructor(readonly apiClient: OudyoClient) {}
+  constructor(private apiClient: OudyoClient) {}
 
   initialize(models: EmbeddingModel[]) {
     for (const model of models) {
@@ -27,6 +27,10 @@ export class OudyoSearchClient {
         )
       }
     }
+  }
+
+  setApiClient(apiClient: OudyoClient) {
+    this.apiClient = apiClient;
   }
 
   async indexFile(blob: Blob, path: string, models: EmbeddingModel[], onComplete?: (path: string, numChunks: number, skipped: boolean) => void) {
