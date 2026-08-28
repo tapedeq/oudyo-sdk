@@ -1,18 +1,13 @@
 import { Factory } from "fishery";
 import { type SearchEmbedding, type ChunkEmbedding, type EmbeddingMode, type EmbeddingResponse, type EmbeddingsWithModel, type SearchResponse } from "../../src/client";
 
-export const embeddingResponseFactory = Factory.define<EmbeddingResponse, {mode?: EmbeddingMode}>(({ params, transientParams }) => {
+export const embeddingResponseFactory = Factory.define<EmbeddingResponse, {mode?: EmbeddingMode, hasTokens?: boolean}>(({ params, transientParams }) => {
   return {
     status: params.status || "success",
     totalMinutes: 2,
     chunkDuration: 10,
     embeddings: [
-      embeddingsWithModelFactory.build({
-      model: {
-          mode: transientParams?.mode || "search_by_description",
-          version: "1"
-        }
-      })
+      embeddingsWithModelFactory.build({}, { transient: {mode: transientParams?.mode || "search_by_description", hasTokens: transientParams?.hasTokens }})
     ]
   }
 });
@@ -24,25 +19,25 @@ export const searchResponseFactory = Factory.define<SearchResponse,{mode?: Embed
   }
 })
 
-export const searchEmbeddingFactory = Factory.define<SearchEmbedding,{mode?: EmbeddingMode, idx?: number}>(( { transientParams }) => {
+export const searchEmbeddingFactory = Factory.define<SearchEmbedding,{mode?: EmbeddingMode, idx?: number, hasTokens?: boolean}>(( { transientParams }) => {
   const vector = makeVector(transientParams?.idx || 0);
   return {
     vector,
     model: { mode: transientParams?.mode || "search_by_description", version: "1"},
-    tokens: null
+    tokens: (transientParams?.hasTokens ? makeTokens(transientParams?.idx || 0) : null)
   }
 })
 
-export const embeddingsWithModelFactory = Factory.define<EmbeddingsWithModel>(() => ({
-  model: { mode: "search_by_description", version: "1" },
-  chunks: chunkEmbeddingFactory.buildList(5)
+export const embeddingsWithModelFactory = Factory.define<EmbeddingsWithModel, {mode?: EmbeddingMode, hasTokens?: boolean}>(({ transientParams }) => ({
+  model: { mode: transientParams?.mode || "search_by_description", version: "1" },
+  chunks: chunkEmbeddingFactory.buildList(5, {}, {transient: {hasTokens: transientParams?.hasTokens}})
 }))
 
-export const chunkEmbeddingFactory = Factory.define<ChunkEmbedding>(({ sequence }) => {
+export const chunkEmbeddingFactory = Factory.define<ChunkEmbedding, {hasTokens?: boolean}>(({ sequence, transientParams }) => {
   return {
     start: sequence * 5,
     vector: makeVector(sequence),
-    tokens: null,
+    tokens: (transientParams?.hasTokens ? makeTokens(sequence) : null),
   }
 })
 

@@ -1,5 +1,5 @@
 import { HNSW } from 'hnsw';
-import type { Document, Index, RankedHit, SearchQuery } from './types.ts';
+import type { DataFields, Document, Index, RankedHit, SearchQuery } from './types.ts';
 
 export interface VectorIndexConfig {
   maxElements?: number;
@@ -27,6 +27,10 @@ export class VectorIndex implements Index {
       efConstruction: config?.efConstruction ?? DEFAULT_EF_CONSTRUCTION,
       efSearch: config?.efSearch ?? DEFAULT_EF_SEARCH,
     };
+  }
+
+  check (fields: DataFields): boolean {
+    return true;
   }
 
   async notify(id: string, doc: Document): Promise<void> {

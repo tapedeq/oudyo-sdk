@@ -9,6 +9,12 @@ export class EmbeddingRegistry {
   private listeners: Index[] = [];
 
   async create(filePath: string, offsetMs: number, durationMs: number, fields: DataFields) {
+    const allOk = this.listeners.map((l) => l.check(fields)).reduce((a, b) => a && b);
+    if (!allOk) {
+      // Early return: Not all listeners accept this document
+      return
+    }
+
     const id = crypto.randomUUID();
     const doc = {filePath, offsetMs, durationMs, fields};
     this.documents.set(id, doc);

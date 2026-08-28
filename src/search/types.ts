@@ -47,4 +47,5 @@ export interface RankedHit {
 export interface Index {
   notify: (id: string, doc: Document) => void | Promise<void>;
   search: (query: SearchQuery, k: number) => RankedHit[] | Promise<RankedHit[]>;
+  check: (fields: DataFields) => boolean;
 }

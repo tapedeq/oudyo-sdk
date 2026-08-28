@@ -1,4 +1,4 @@
-import type { Document, Index, LyricsTokens, RankedHit, SearchQuery } from "./types";
+import type { DataFields, Document, Index, LyricsTokens, RankedHit, SearchQuery } from "./types";
 
 /**
  * `Index` implementation over a single lyric token space (graphemes,
@@ -25,6 +25,11 @@ export class TokenIndex implements Index {
     const tokens = query.tokens?.[this.key];
     if (!tokens) return [];
     return this.bm25.search(tokens, { limit: k });
+  }
+
+  check(fields: DataFields): boolean {
+    if (!fields.lyricsTokens) return false;
+    else return true
   }
 }
 

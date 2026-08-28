@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { EmbeddingMode, EmbeddingModel, OudyoClient } from "../../src/client";
 
 import { chunkEmbeddingFactory, embeddingResponseFactory, embeddingsWithModelFactory, searchResponseFactory } from "./factories";
-import { OudyoSearchClient } from "../../src";
+import { NodeFsPersistence, OudyoSearchClient } from "../../src";
 
 
 describe("OudyoSearchClient", () => {
@@ -43,8 +43,16 @@ describe("OudyoSearchClient", () => {
     await rm(dir, { recursive: true, force: true });
   })
 
-  const indexSome = async (client: OudyoSearchClient, mode: EmbeddingMode, count: number) => {
-    const embeddingResponses = embeddingResponseFactory.buildList(count, {}, {transient: { mode }});
+  const indexSome = async (client: OudyoSearchClient, mode: EmbeddingMode, count: number, maskTokens?: number[][]) => {
+    const embeddingResponses = embeddingResponseFactory.buildList(count, {}, {transient: { mode, hasTokens: mode === "search_by_lyrics" }});
+
+    if (maskTokens) {
+      for (let i=0; i<maskTokens.length; i++) {
+        for (let k of maskTokens[i]) {
+          embeddingResponses[i].embeddings[0].chunks[k].tokens = null;
+        }
+      }
+    }
 
     let idx = 1;
     let indexAudio = mockClient.indexAudio;
@@ -227,14 +235,115 @@ describe("OudyoSearchClient", () => {
   })
 
   describe("search by lyrics", () => {
-    it("returns the best match for a text query", () => {});
-    it("rejects a blob query", () => {});
-    it("indexes only chunks that actually have tokens", () => {});
-    it("returns no more matches than were requested", () => {});
-    it("returns no more matches than were actually indexed", () => {});
+    const lyrModel: EmbeddingModel = {mode: "search_by_lyrics", version: "1"}
+
+    it("returns the best match for a text query", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([lyrModel]);
+      await indexSome(client, lyrModel.mode, 2);
+
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: "search_by_lyrics", idx: 3}});
+      mockClient.searchByText.mockResolvedValue(searchResponse);
+
+      // Act
+      const result = await client.search(lyrModel, "some text");
+
+      // Assert
+      expect(result.candidates[0].filePath).toBe("song-1.wav");
+      expect(result.candidates[0].hits[0].offsetMs).toEqual(15000);
+    });
+
+    it("rejects a blob query", async () => {
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([lyrModel]);
+
+      await expect(client.search(lyrModel, new Blob(["audio"]))).rejects.toThrow();
+    });
+
+    it("indexes only chunks that actually have tokens", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([lyrModel]);
+      await indexSome(client, lyrModel.mode, 2, [[1], [0]]);
+
+      expect(client.countChunks(lyrModel)).toEqual(8);
+    });
+
+    it("returns no more matches than were requested", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([lyrModel]);
+      await indexSome(client, lyrModel.mode, 2);
+
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: lyrModel.mode, idx: 3}});
+      mockClient.searchByText.mockResolvedValue(searchResponse);
+
+      // Act
+      const NUM_CANDIDATES = 5;
+      const result = await client.search(lyrModel, "Walking on sunshine", {numCandidates: NUM_CANDIDATES});
+
+      // Assert
+      const allMatches = result.candidates
+        .map(
+          (c) => c.hits.length
+        )
+        .reduce((a, b) => a+b)
+      expect(allMatches).toEqual(NUM_CANDIDATES);
+    });
+
+    it("returns no more matches than were actually indexed", async () => {
+      // Arrange
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([lyrModel]);
+      await indexSome(client, lyrModel.mode, 2, [[1], [0]]);
+
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: "search_by_description", idx: 3}});
+      mockClient.searchByText.mockResolvedValue(searchResponse);
+
+      // Act
+      const NUM_CANDIDATES = 50;
+      const result = await client.search(lyrModel, "some text", {numCandidates: NUM_CANDIDATES});
+
+      // Assert
+      const allMatches = result.candidates
+        .map(
+          (c) => c.hits.length
+        )
+        .reduce((a, b) => a+b)
+      expect(allMatches).toEqual(client.countChunks(lyrModel));
+    });
   })
   describe("serialization", () => {
-    it("gives the same search results before and after a save-load cycle", () => {});
+    const descModel: EmbeddingModel = {mode: "search_by_description", version: "1"}
+    it("gives the same search results before and after a save-load cycle", async () => {
+      // Arrange 
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([descModel]);
+      await indexSome(client, "search_by_description", 2);
+      const searchResponse = searchResponseFactory.build({}, {transient: {mode: "search_by_description", idx: 3}});
+      mockClient.searchByText.mockResolvedValue(searchResponse);
+
+      // First search
+      const result = await client.search(descModel, "some text");
+      expect(result.candidates[0].filePath).toBe("song-1.wav");
+      expect(result.candidates[0].hits[0].offsetMs).toEqual(15000)
+
+      // Act
+      const persistenceAdapter = new NodeFsPersistence(dir);
+      await client.save(persistenceAdapter)
+
+      const newClient = new OudyoSearchClient(mockClient);
+      newClient.initialize([descModel]);
+
+      mockClient.waitForJob.mockReset();  // Make sure there is no new api call
+      await newClient.load(persistenceAdapter);
+
+      // Assert
+      const newResult = await newClient.search(descModel, "some text");
+      expect(newResult.candidates[0].filePath).toBe("song-1.wav");
+      expect(newResult.candidates[0].hits[0].offsetMs).toEqual(15000)
+    });
   });
   describe("indexing", () => {
     it("won't index the same file twice", () => {});
