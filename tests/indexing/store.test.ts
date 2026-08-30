@@ -2,7 +2,7 @@ import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest';
 import { IndexStore, spaceId } from '../../src/indexing/store';
 import { NodeFsPersistence } from '../../src/indexing/persistence';
 import type { PersistenceAdapter } from '../../src/indexing/persistence';
-import type { EmbeddingModel, EmbeddingsWithModel } from '../../src/client';
+import type { EmbeddingModel, EmbeddingsWithModel, TokenChunk } from '../../src/client';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -213,6 +213,81 @@ describe('IndexStore', () => {
       expect(resultsV2).toHaveLength(1);
       expect(resultsV1[0].segment.model.version).toBe('v1');
       expect(resultsV2[0].segment.model.version).toBe('v2');
+    });
+  });
+
+  describe('onSegment callback', () => {
+    test('fires once per created segment with correct (segment, tokens, model)', async () => {
+      const store = await IndexStore.create(mockPersistence);
+      const model: EmbeddingModel = { mode: 'search_by_lyrics', version: 'v1' };
+      const tokensA: TokenChunk = { graphemes: ['h', 'i'], phonemes: ['h', 'i'], phonemeNGrams: [] };
+      const tokensB: TokenChunk = { graphemes: ['b', 'y', 'e'], phonemes: ['b', 'y'], phonemeNGrams: [] };
+
+      const response = {
+        chunkDurationSec: 10,
+        embeddings: [
+          {
+            model,
+            chunks: [
+              { start: 0, vector: [1, 2, 3], tokens: tokensA },
+              { start: 10, vector: [4, 5, 6], tokens: tokensB },
+            ],
+          },
+        ] as EmbeddingsWithModel[],
+      };
+
+      const onSegment = vi.fn();
+      await store.addEmbeddings('/test.mp3', response, onSegment);
+
+      expect(onSegment).toHaveBeenCalledTimes(2);
+
+      const results = store.search(model, [1, 2, 3], 2);
+      const segmentByOffset = (offset: number) => results.find(r => r.segment.offsetSec === offset)!.segment;
+
+      expect(onSegment).toHaveBeenNthCalledWith(1, segmentByOffset(0), tokensA, model);
+      expect(onSegment).toHaveBeenNthCalledWith(2, segmentByOffset(10), tokensB, model);
+    });
+
+    test('is called with tokens: null when a chunk has no tokens', async () => {
+      const store = await IndexStore.create(mockPersistence);
+      const model: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
+
+      const response = {
+        chunkDurationSec: 10,
+        embeddings: [
+          {
+            model,
+            chunks: [{ start: 0, vector: [1, 2, 3], tokens: null }],
+          },
+        ] as EmbeddingsWithModel[],
+      };
+
+      const onSegment = vi.fn();
+      await store.addEmbeddings('/test.mp3', response, onSegment);
+
+      expect(onSegment).toHaveBeenCalledTimes(1);
+      expect(onSegment).toHaveBeenCalledWith(expect.any(Object), null, model);
+    });
+
+    test('omitting onSegment preserves prior addEmbeddings behavior exactly', async () => {
+      const store = await IndexStore.create(mockPersistence);
+      const model: EmbeddingModel = { mode: 'search_by_example', version: 'v1' };
+
+      const response = {
+        chunkDurationSec: 10,
+        embeddings: [
+          {
+            model,
+            chunks: [{ start: 0, vector: [1, 2, 3] }],
+          },
+        ] as EmbeddingsWithModel[],
+      };
+
+      await expect(store.addEmbeddings('/test.mp3', response)).resolves.toBeUndefined();
+
+      const results = store.search(model, [1, 2, 3], 1);
+      expect(results).toHaveLength(1);
+      expect(results[0].segment.filePath).toBe('/test.mp3');
     });
   });
 

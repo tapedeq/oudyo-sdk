@@ -116,7 +116,7 @@ describe('IndexingPipeline', () => {
       expect(mockStore.addEmbeddings).toHaveBeenCalledWith('/audio.wav', {
         chunkDurationSec: 15,
         embeddings: embeddingResponse.embeddings,
-      });
+      }, undefined);
     });
 
     test('returns correct IndexingResult on success', async () => {
@@ -269,6 +269,35 @@ describe('IndexingPipeline', () => {
       expect(mockClient.waitForJob).toHaveBeenCalledWith('job-poll', {
         intervalMs: 2000,
       });
+    });
+
+    test('forwards onSegment to store.addEmbeddings', async () => {
+      const blob = new Blob(['fake audio']);
+      const jobResponse: ComputeJobResponse = { id: 'job-onsegment', status: 'pending' };
+      const embeddingResponse: EmbeddingResponse = {
+        status: 'success',
+        totalMinutes: 1.0,
+        chunkDuration: 10,
+        embeddings: [
+          {
+            model: models[0],
+            chunks: [{ start: 0, vector: [1, 2, 3] }],
+          },
+        ],
+      };
+
+      const onSegment = vi.fn();
+
+      vi.mocked(mockStore.isIndexed).mockReturnValue(false);
+      vi.mocked(mockClient.indexAudio).mockResolvedValue(jobResponse);
+      vi.mocked(mockClient.waitForJob).mockResolvedValue(embeddingResponse);
+
+      await pipeline.indexFile(blob, '/test.mp3', { onSegment });
+
+      expect(mockStore.addEmbeddings).toHaveBeenCalledWith('/test.mp3', {
+        chunkDurationSec: 10,
+        embeddings: embeddingResponse.embeddings,
+      }, onSegment);
     });
 
     test('does not call store.save()', async () => {

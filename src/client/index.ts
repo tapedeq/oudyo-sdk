@@ -41,8 +41,8 @@ export interface SearchEmbedding {
   vector: number[];
   model: EmbeddingModel;
   /**
-   * Always populated when `model.mode === 'search_by_lyrics'`, and always
-   * `null` otherwise.
+   * populated when `model.mode === 'search_by_lyrics'` *and* there are lyrics at all,
+   * always `null` otherwise.
    */
   tokens: TokenChunk | null;
 }

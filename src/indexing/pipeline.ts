@@ -1,12 +1,18 @@
 import type { OudyoClient, EmbeddingModel } from '../client';
 import type { IndexStore } from './store';
-import type { IndexingResult } from './types';
+import type { IndexingResult, OnSegmentCallback } from './types';
 
 export interface IndexingOptions {
   /** If true, skip files already present in the index for all requested models */
   skipIndexed?: boolean;
   /** Call after each file completes - e.g. for progress */
   onFileComplete?: (result: IndexingResult) => void;
+  /**
+   * Forwarded to `IndexStore.addEmbeddings()` - called once per newly-created
+   * segment, so callers driving indexing through the pipeline can hook a
+   * BM25 index (or similar) without reaching into IndexStore directly.
+   */
+  onSegment?: OnSegmentCallback;
   /** Polling interval for waitForJob */
   pollIntervalMs?: number;
 }
@@ -34,7 +40,7 @@ export class IndexingPipeline {
     await this.store.addEmbeddings(filePath, {
       chunkDurationSec: response.chunkDuration,
       embeddings: response.embeddings,
-    });
+    }, opts.onSegment);
 
     const segmentsAdded = response.embeddings.reduce((n, e) => n + e.chunks.length, 0);
     const result = { filePath, segmentsAdded, skipped: false };
