@@ -262,7 +262,7 @@ export class OudyoClient {
       if (result.status === 'error') throw new OudyoApiError(500, `Job ${id} failed.`);
 
       await new Promise(resolve => setTimeout(resolve, intervalMs));
-      timeoutMs = Math.min(1.1 * timeoutMs, maxIntervalMs);
+      intervalMs = Math.min(1.1 * timeoutMs, maxIntervalMs);
     }
 
     throw new OudyoApiError(408, `Job ${id} timed out after ${timeoutMs}ms`);
