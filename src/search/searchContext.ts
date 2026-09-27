@@ -37,7 +37,7 @@ export class SearchContext {
         (idx: Index) => idx.search(query, options.numCandidates || 25)
       )
     )
-    return fuse(results, { weights: this.options.weights, k: 60 })
+    return fuse(results, { weights: this.options.weights, k: 60 }).slice(0, options.numCandidates || 25);
   }
 }
 
