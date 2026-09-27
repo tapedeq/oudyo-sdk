@@ -39,14 +39,18 @@
     "typecheck": "tsc --noEmit",
     "release": "bumpp",
     "typedoc": "typedoc",
-    "prepublishOnly": "pnpm run build"
+    "prepublishOnly": "pnpm run build",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.2.3",
+    "@commitlint/config-conventional": "^21.2.3",
     "@faker-js/faker": "^10.6.0",
     "@types/node": "^25.6.2",
     "@typescript/native-preview": "7.0.0-dev.20260509.2",
     "bumpp": "^11.1.0",
     "fishery": "^2.4.0",
+    "husky": "^9.1.7",
     "tsdown": "^0.22.0",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",

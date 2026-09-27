@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+if [ -x ".git/hooks/post-commit" ]; then
+  ./.git/hooks/post-commit
+fi

@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+if [ -x ".git/hooks/post-rewrite" ]; then
+  ./.git/hooks/post-rewrite
+fi

@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+if [ -x ".git/hooks/post-checkout" ]; then
+  ./.git/hooks/post-checkout
+fi
