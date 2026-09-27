@@ -6,6 +6,7 @@ import type { PersistenceAdapter } from "./persistenceAdapter";
 
 export class EmbeddingRegistry {
   private documents: Map<string, Document> = new Map<string, Document>();
+  private filePaths: Set<string> = new Set<string>();
   private listeners: Index[] = [];
 
   async create(filePath: string, offsetMs: number, durationMs: number, fields: DataFields) {
@@ -18,6 +19,7 @@ export class EmbeddingRegistry {
     const id = crypto.randomUUID();
     const doc = {filePath, offsetMs, durationMs, fields};
     this.documents.set(id, doc);
+    this.filePaths.add(filePath);
     await Promise.all(this.listeners.map((l) => l.notify(id, doc)));
   };
 
@@ -35,16 +37,9 @@ export class EmbeddingRegistry {
     )
   }
 
-  listFiles() : string[] {
-    const values = Array.from(this.documents.values()).map(
-      (doc: Document) => doc.filePath
-    );
-    return [...new Set(values)];
-  }
+  listFiles() : string[] { return [...this.filePaths]; }
 
-  hasFile(filePath: string) : boolean {
-    return this.listFiles().includes(filePath);
-  }
+  hasFile(filePath: string) : boolean { return this.filePaths.has(filePath); }
 
   register(index: Index) {
     this.listeners.push(index);
@@ -66,6 +61,7 @@ export class EmbeddingRegistry {
     const json = new TextDecoder().decode(bytes);
     const entries: [string, Document][] = await JSON.parse(json);
     this.documents = new Map(entries);
+    this.filePaths = new Set(entries.map(([, d]) => d.filePath));
 
     // Re-index all files
     for (const entry of entries) {

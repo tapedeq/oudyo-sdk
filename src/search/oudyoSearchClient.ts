@@ -197,7 +197,7 @@ export class OudyoSearchClient {
     return undefined;
   }
 
-  private missingModels(filePath: string, models: EmbeddingModel[]): EmbeddingModel[] {
+  missingModels(filePath: string, models: EmbeddingModel[]): EmbeddingModel[] {
     return models.filter(
       (model) => {
         const context = this.registries.get(spaceId(model));
