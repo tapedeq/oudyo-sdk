@@ -43,7 +43,9 @@ export class OudyoSearchClient {
       skipped = true;
     }
     const indexResponse = await this.apiClient.indexAudio(blob, missingModels);
-    const embeddingResponse = await this.apiClient.waitForJob(indexResponse.id);
+    const embeddingResponse = await this.apiClient.waitForJob(indexResponse.id,
+      {intervalMs: 3000, timeoutMs: 25000}
+    );
 
     let numChunks = 0;
     for (const embedding of embeddingResponse.embeddings) {
