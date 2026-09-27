@@ -249,8 +249,9 @@ export class OudyoClient {
    *    Note that this can potentially be **many** embedding vectors.
    * @throws {OudyoApiError} If the request fails or the API key is invalid or if the embedding wasn't successful within the timeout.
    */
-  async waitForJob(id: string, opts?: { intervalMs?: number;  timeoutMs?: number }) : Promise<EmbeddingResponse> {
-    const intervalMs = opts?.intervalMs ?? 1000;
+  async waitForJob(id: string, opts?: { intervalMs?: number;  timeoutMs?: number, maxIntervalMs?: number }) : Promise<EmbeddingResponse> {
+    let intervalMs = opts?.intervalMs ?? 3000;
+    const maxIntervalMs = opts?.maxIntervalMs ?? 10000;
     const timeoutMs = opts?.timeoutMs ?? this.timeoutMs;
     const deadline = Date.now() + timeoutMs;
 
@@ -261,6 +262,7 @@ export class OudyoClient {
       if (result.status === 'error') throw new OudyoApiError(500, `Job ${id} failed.`);
 
       await new Promise(resolve => setTimeout(resolve, intervalMs));
+      timeoutMs = Math.min(1.1 * timeoutMs, maxIntervalMs);
     }
 
     throw new OudyoApiError(408, `Job ${id} timed out after ${timeoutMs}ms`);
