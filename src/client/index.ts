@@ -74,6 +74,12 @@ export interface EmbeddingResponse {
   embeddings: EmbeddingsWithModel[];
 }
 
+export interface UsageLimit {
+  current: number;
+  limit: number;
+  nextReset: Date;
+}
+
 /** Raw wire shape of a `TokenChunk` as returned by the API, prior to mapping. */
 interface RawTokenChunk {
   graphemes: string[];
@@ -92,6 +98,9 @@ type RawEmbeddingResponse = Omit<EmbeddingResponse, 'embeddings'> & {
     chunks: (Omit<ChunkEmbedding, 'tokens'> & { tokens?: RawTokenChunk | null })[];
   })[];
 };
+
+/** Raw usage limit with all possible values. Currently only monthy is really supported */
+type RawUsageLimit = Omit<UsageLimit, 'nextReset'> & { next_reset: Date; frequency: 'monthly' | 'weekly' | 'every_5_hours' };
 
 /**
  * Convert the API's raw `tokens` wire object (or `null`/`undefined`) into a
@@ -152,6 +161,28 @@ export class OudyoClient {
   async getEmbeddingModels() : Promise<EmbeddingModel[]> {
     const response = await this.request('/embeddings/');
     return response.json()
+  }
+
+  /**
+   * Get current usage limits
+   *
+   * @returns UsageLimit object for the authenticated user
+   * @throws {OudyoApiError} if the request fails or the API key is invalid
+   */
+  async getUsageLimit() : Promise<UsageLimit> {
+    const response = await this.request('/limits/');
+    const payload: RawUsageLimit[] = await response.json();
+
+    for (let candidate of payload) {
+      if (candidate.frequency === 'monthly') {
+        return {
+          current: candidate.current,
+          limit: candidate.limit,
+          nextReset: candidate.next_reset
+        }
+      }
+    }
+    throw new OudyoApiError(500, 'No limit received');
   }
 
   /**
