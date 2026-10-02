@@ -31,6 +31,13 @@ export class SearchContext {
     this.indexes.push(index);
   }
 
+  async rebuildIndexes() {
+    this.registry.clearListeners();
+    this.indexes = [];
+    this.initializeIndices();
+    await this.registry.reindexAll();
+  }
+
   async search(query: SearchQuery, options: SearchOptions): Promise<RankedHit[]> {
     const results = await Promise.all(
       this.indexes.map(
