@@ -45,6 +45,31 @@ export class EmbeddingRegistry {
     this.listeners.push(index);
   }
 
+  clearListeners() {
+    this.listeners = [];
+  }
+
+  removeByPathPrefix(prefix: string, keepPrefixes: string[]): string[] {
+    const removed: string[] = [];
+    for (const [id, doc] of this.documents.entries()) {
+      if (isUnderPath(doc.filePath, prefix) && !keepPrefixes.some((keep) => isUnderPath(doc.filePath, keep))) {
+        this.documents.delete(id);
+        removed.push(doc.filePath);
+      }
+    }
+    this.filePaths = new Set(Array.from(this.documents.values(), (doc) => doc.filePath));
+    return [...new Set(removed)];
+  }
+
+  async reindexAll() {
+    for (const entry of this.documents.entries()) {
+      for (const idx of this.listeners) {
+        await idx.notify(...entry);
+        await sleep(0);  // To allow other processes
+      }
+    }
+  }
+
   async save(persistanceAdapter: PersistenceAdapter) {
     const entries = Array.from(this.documents.entries())
     const json = JSON.stringify(entries);
@@ -63,12 +88,12 @@ export class EmbeddingRegistry {
     this.documents = new Map(entries);
     this.filePaths = new Set(entries.map(([, d]) => d.filePath));
 
-    // Re-index all files
-    for (const entry of entries) {
-      for (const idx of this.listeners) {
-        await idx.notify(...entry);
-        await sleep(0);  // To allow other processes
-      }
-    }
+    await this.reindexAll();
   }
+}
+
+function isUnderPath(filePath: string, prefix: string): boolean {
+  if (!filePath.startsWith(prefix)) return false;
+  const next = filePath[prefix.length];
+  return next === "/" || next === "\\";
 }

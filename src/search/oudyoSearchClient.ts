@@ -139,6 +139,18 @@ export class OudyoSearchClient {
     return { id: queryResponse.id, candidates }
   }
 
+  async removeDirectory(dir: string, remainingWatchedDirs: string[]): Promise<string[]> {
+    const removed = new Set<string>();
+    for (const context of this.registries.values()) {
+      const removedPaths = context.registry.removeByPathPrefix(dir, remainingWatchedDirs);
+      if (removedPaths.length > 0) {
+        removedPaths.forEach((path) => removed.add(path));
+        await context.rebuildIndexes();
+      }
+    }
+    return [...removed];
+  }
+
   async save(persistenceAdapter: PersistenceAdapter) {
     for (const [key, context] of this.registries.entries()) {
       const scopedPersistenceAdapter = new ScopedPersistenceAdapter(persistenceAdapter, key);
