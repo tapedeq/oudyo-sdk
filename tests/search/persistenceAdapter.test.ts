@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "vitest";
-import { NodeFsPersistence } from "../../src/indexing/persistence";
+import { NodeFsPersistence, ScopedPersistenceAdapter } from "../../src/search/persistenceAdapter";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -71,5 +71,56 @@ describe("NodeFsPersistence", () => {
   test("join handles single segment", () => {
     const result = persistence.join("single.txt");
     expect(result).toBe("single.txt");
+  });
+
+  test("resolve returns an absolute path under baseDir", () => {
+    const result = persistence.resolve("nested/file.bin");
+    expect(result).toBe(path.join(tempDir, "nested/file.bin"));
+  });
+});
+
+describe("ScopedPersistenceAdapter", () => {
+  let tempDir: string;
+  let inner: NodeFsPersistence;
+  let scoped: ScopedPersistenceAdapter;
+
+  beforeEach(async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "oudyo-scoped-test-"));
+    inner = new NodeFsPersistence(tempDir);
+    scoped = new ScopedPersistenceAdapter(inner, "prefix");
+  });
+
+  afterEach(async () => {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  });
+
+  test("write prefixes the path on the inner adapter", async () => {
+    await scoped.write("file.bin", new Uint8Array([1, 2, 3]));
+
+    const exists = await fs
+      .access(path.join(tempDir, "prefix", "file.bin"))
+      .then(() => true)
+      .catch(() => false);
+    expect(exists).toBe(true);
+  });
+
+  test("read reads back what write wrote, scoped by prefix", async () => {
+    const data = new Uint8Array([9, 8, 7]);
+    await scoped.write("file.bin", data);
+
+    expect(await scoped.read("file.bin")).toEqual(data);
+    // Not visible on the inner adapter without the prefix.
+    expect(await inner.read("file.bin")).toBeNull();
+  });
+
+  test("exists is scoped by prefix", async () => {
+    await scoped.write("file.bin", new Uint8Array([1]));
+
+    expect(await scoped.exists("file.bin")).toBe(true);
+    expect(await inner.exists("file.bin")).toBe(false);
+  });
+
+  test("resolve returns an absolute path including the prefix", () => {
+    expect(scoped.resolve("file.bin")).toBe(path.join(tempDir, "prefix", "file.bin"));
   });
 });

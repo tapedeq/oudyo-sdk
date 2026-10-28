@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { spaceId } from "../../src/indexing/store";
+import { parseSpaceId, spaceId } from "../../src/search/spaceId";
 import type { EmbeddingModel } from "../../src/client";
 
 describe("spaceId", () => {
@@ -25,5 +25,27 @@ describe("spaceId", () => {
   test("format matches expected pattern mode__version", () => {
     const model: EmbeddingModel = { mode: "search_by_description", version: "v3" };
     expect(spaceId(model)).toBe("search_by_description__v3");
+  });
+
+  test("adds a 'v' prefix when the version doesn't already have one", () => {
+    const model: EmbeddingModel = { mode: "search_by_description", version: "3" };
+    expect(spaceId(model)).toBe("search_by_description__v3");
+  });
+});
+
+describe("parseSpaceId", () => {
+  test("round-trips a spaceId produced by spaceId() (version without 'v' prefix)", () => {
+    // parseSpaceId strips the "v" prefix spaceId() adds, so the version
+    // that round-trips is the bare numeric form.
+    const model: EmbeddingModel = { mode: "search_by_lyrics", version: "1" };
+    expect(parseSpaceId(spaceId(model))).toEqual(model);
+  });
+
+  test("throws for an id with an unrecognized mode", () => {
+    expect(() => parseSpaceId("search_by_unknown__v1")).toThrow();
+  });
+
+  test("throws for a malformed id", () => {
+    expect(() => parseSpaceId("not-a-space-id")).toThrow();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { fuse } from "../../src/indexing/rrf";
-import type { RankedHit } from "../../src/indexing/rrf";
+import { fuse } from "../../src/search/rrf";
+import type { RankedHit } from "../../src/search/rrf";
 
 describe("fuse", () => {
   test("fuses three lists into a single combined ranked list", () => {
@@ -129,18 +129,18 @@ describe("fuse", () => {
   });
 
   test("fuses lists from different sources identically (source-agnostic)", () => {
-    // Simulate a BM25Index.search() hit list and an adapted IndexStore
-    // search hit list - fuse() must not care about provenance.
-    const bm25Hits: RankedHit[] = [
+    // Simulate a lexical search hit list and a vector search hit list -
+    // fuse() must not care about provenance.
+    const lexicalHits: RankedHit[] = [
       { id: "seg-1", score: 4.2 },
       { id: "seg-2", score: 1.1 },
     ];
-    const vectorHitsAdapted: RankedHit[] = [
-      { id: "seg-2", score: 1 - 0.05 }, // adapted from { segment, distance: 0.05 }
+    const vectorHits: RankedHit[] = [
+      { id: "seg-2", score: 1 - 0.05 },
       { id: "seg-3", score: 1 - 0.2 },
     ];
 
-    const fused = fuse([bm25Hits, vectorHitsAdapted]);
+    const fused = fuse([lexicalHits, vectorHits]);
     expect(fused.map((h) => h.id).sort()).toEqual(["seg-1", "seg-2", "seg-3"]);
   });
 });
