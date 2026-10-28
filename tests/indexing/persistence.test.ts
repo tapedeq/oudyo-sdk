@@ -1,4 +1,4 @@
-import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, test, beforeEach, afterEach } from "vitest";
 import { NodeFsPersistence } from "../../src/indexing/persistence";
 import fs from "node:fs/promises";
 import path from "node:path";

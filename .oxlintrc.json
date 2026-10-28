@@ -17,5 +17,19 @@
     "eqeqeq": "error",
     "import/no-cycle": "error"
   },
+  "overrides": [
+    {
+      "files": ["src/search/logger.ts"],
+      "rules": {
+        "no-console": "off"
+      }
+    },
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "typescript/unbound-method": "off"
+      }
+    }
+  ],
   "ignorePatterns": ["dist", "build", "coverage", "node_modules", "docs"]
 }

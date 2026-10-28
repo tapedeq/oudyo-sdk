@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach, Mocked } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import type { Mocked } from "vitest";
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EmbeddingMode, EmbeddingModel, OudyoClient } from "../../src/client";
+import type { EmbeddingMode, EmbeddingModel, OudyoClient } from "../../src/client";
 
 import {
   chunkEmbeddingFactory,
@@ -16,7 +17,6 @@ import { NodeFsPersistence, OudyoSearchClient } from "../../src";
 describe("OudyoSearchClient", () => {
   let dir: string;
   let mockClient: Mocked<OudyoClient>;
-  let models: EmbeddingModel[];
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "oudyo-sdk-"));
@@ -31,12 +31,6 @@ describe("OudyoSearchClient", () => {
       getEmbeddingModels: vi.fn(),
       recordSelection: vi.fn(),
     } as unknown as Mocked<OudyoClient>;
-
-    models = [
-      { mode: "search_by_example", version: "1" },
-      { mode: "search_by_description", version: "1" },
-      { mode: "search_by_lyrics", version: "1" },
-    ];
 
     embeddingResponseFactory.rewindSequence();
     embeddingsWithModelFactory.rewindSequence();
@@ -392,6 +386,8 @@ describe("OudyoSearchClient", () => {
       await client.indexFile(new Blob(["audio1"]), "song-1.wav", [
         { mode: model.mode, version: "1" },
       ]);
+
+      expect(client.countChunks(model)).toBe(numChunks);
     });
   });
 });

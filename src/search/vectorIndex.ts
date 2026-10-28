@@ -1,5 +1,6 @@
 import { HNSW } from "hnsw";
 import type { DataFields, Document, Index, RankedHit, SearchQuery } from "./types.ts";
+import { getLogger } from "./logger";
 
 export interface VectorIndexConfig {
   maxElements?: number;
@@ -29,7 +30,7 @@ export class VectorIndex implements Index {
     };
   }
 
-  check(fields: DataFields): boolean {
+  check(_fields: DataFields): boolean {
     return true;
   }
 
@@ -44,7 +45,7 @@ export class VectorIndex implements Index {
       );
     }
     if (currentSize / this.config.maxElements >= 0.9) {
-      console.warn(
+      getLogger().warn(
         `Index approaching capacity: ${currentSize}/${this.config.maxElements} (${Math.round((currentSize / this.config.maxElements) * 100)}%)`,
       );
     }

@@ -39,8 +39,8 @@ export class NodeFsPersistence implements PersistenceAdapter {
     const full = this.join(this.baseDir, path);
     try {
       return new Uint8Array(await fs.readFile(full));
-    } catch (e: any) {
-      if (e.code === "ENOENT") return null;
+    } catch (e: unknown) {
+      if (e instanceof Error && (e as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw e;
     }
   }

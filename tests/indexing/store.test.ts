@@ -1,5 +1,5 @@
 import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
-import { IndexStore, spaceId } from "../../src/indexing/store";
+import { IndexStore } from "../../src/indexing/store";
 import { NodeFsPersistence } from "../../src/indexing/persistence";
 import type { PersistenceAdapter } from "../../src/indexing/persistence";
 import type { EmbeddingModel, EmbeddingsWithModel, TokenChunk } from "../../src/client";

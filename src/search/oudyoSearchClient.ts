@@ -6,6 +6,7 @@ import { parseSpaceId, spaceId } from "./spaceId";
 import { flattenNGrams } from "./flattenNGrams";
 import type { PersistenceAdapter } from "./persistenceAdapter";
 import { ScopedPersistenceAdapter } from "./persistenceAdapter";
+import { getLogger } from "./logger";
 
 export class OudyoSearchClient {
   private registries: Map<string, SearchContext> = new Map<string, SearchContext>();
@@ -19,7 +20,7 @@ export class OudyoSearchClient {
       if (!context) {
         this.registries.set(
           key,
-          model.mode == "search_by_lyrics"
+          model.mode === "search_by_lyrics"
             ? new LyricsSearchContext({ version: model.version })
             : new SearchContext({ version: model.version }),
         );
@@ -72,7 +73,7 @@ export class OudyoSearchClient {
       }
       numChunks += embedding.chunks.length;
     }
-    onComplete && onComplete(path, numChunks, skipped);
+    onComplete?.(path, numChunks, skipped);
   }
 
   listFiles(model: EmbeddingModel): string[] {
@@ -165,7 +166,7 @@ export class OudyoSearchClient {
   async load(persistenceAdapter: PersistenceAdapter) {
     const data = await persistenceAdapter.read("manifest.json");
     if (!data) {
-      console.error("Could not find manifest.json");
+      getLogger().error("Could not find manifest.json");
       return;
     }
     const json = new TextDecoder().decode(data);

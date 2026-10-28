@@ -29,7 +29,7 @@ describe("IndexingPipeline", () => {
       searchByText: vi.fn(),
       getEmbeddingModels: vi.fn(),
       recordSelection: vi.fn(),
-    } as any;
+    } as unknown as OudyoClient;
 
     // Mock IndexStore
     mockStore = {
@@ -37,7 +37,7 @@ describe("IndexingPipeline", () => {
       isIndexed: vi.fn(),
       search: vi.fn(),
       save: vi.fn(),
-    } as any;
+    } as unknown as IndexStore;
 
     pipeline = new IndexingPipeline(mockStore, mockClient, models);
   });
@@ -362,11 +362,11 @@ describe("IndexingPipeline", () => {
       const callOrder: string[] = [];
 
       vi.mocked(mockStore.isIndexed).mockReturnValue(false);
-      vi.mocked(mockClient.indexAudio).mockImplementation(async (blob, models) => {
+      vi.mocked(mockClient.indexAudio).mockImplementation(async (_blob, _models) => {
         callOrder.push("indexAudio");
         return jobResponse;
       });
-      vi.mocked(mockClient.waitForJob).mockImplementation(async (id, opts) => {
+      vi.mocked(mockClient.waitForJob).mockImplementation(async (_id, _opts) => {
         callOrder.push("waitForJob");
         return embeddingResponse;
       });

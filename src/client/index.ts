@@ -323,16 +323,15 @@ export class OudyoClient {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ search_id: searchId, selected_filehash: selectedFileHash }),
       });
-    } catch (e) {} // silence errors. This is a side effect
+    } catch {} // silence errors. This is a side effect
   }
 
   private async request(path: string, init?: RequestInit): Promise<Response> {
+    const headers = new Headers(init?.headers);
+    headers.set("x-api-key", this.apiKey);
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
-      headers: {
-        "x-api-key": this.apiKey,
-        ...init?.headers,
-      },
+      headers,
     });
 
     if (!response.ok) {

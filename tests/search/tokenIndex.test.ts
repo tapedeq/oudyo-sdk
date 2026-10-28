@@ -22,7 +22,7 @@ describe("TokenIndex", () => {
   describe("notify / search (BM25 scoring)", () => {
     test("indexes a document and makes it searchable", async () => {
       const index = new TokenIndex("graphemes");
-      await index.notify("doc1", makeDoc(["hello", "world"]));
+      index.notify("doc1", makeDoc(["hello", "world"]));
 
       const hits = index.search(tokenQuery(["hello"]), 5);
       expect(hits).toHaveLength(1);
@@ -31,8 +31,8 @@ describe("TokenIndex", () => {
 
     test("re-notifying the same id replaces rather than merges its tokens", async () => {
       const index = new TokenIndex("graphemes");
-      await index.notify("doc1", makeDoc(["alpha", "beta"]));
-      await index.notify("doc1", makeDoc(["gamma"]));
+      index.notify("doc1", makeDoc(["alpha", "beta"]));
+      index.notify("doc1", makeDoc(["gamma"]));
 
       expect(index.search(tokenQuery(["alpha", "beta"]), 5)).toHaveLength(0);
       expect(index.search(tokenQuery(["gamma"]), 5)).toHaveLength(1);
@@ -50,7 +50,7 @@ describe("TokenIndex", () => {
         },
       };
 
-      await index.notify("id-1", doc);
+      index.notify("id-1", doc);
 
       expect(index.search(tokenQuery(["hello"]), 5)).toEqual([
         { id: "id-1", score: expect.any(Number) },
@@ -69,14 +69,14 @@ describe("TokenIndex", () => {
         fields: { vector: [] },
       };
 
-      await index.notify("id-1", doc);
+      index.notify("id-1", doc);
 
       expect(index.search(tokenQuery(["anything"]), 5)).toEqual([]);
     });
 
     test("tokens are indexed as opaque, unmodified strings (no case normalization)", async () => {
       const index = new TokenIndex("graphemes");
-      await index.notify("doc1", makeDoc(["Hello", "WORLD"]));
+      index.notify("doc1", makeDoc(["Hello", "WORLD"]));
 
       expect(index.search(tokenQuery(["hello"]), 5)).toHaveLength(0);
       expect(index.search(tokenQuery(["Hello"]), 5)).toHaveLength(1);
@@ -86,10 +86,10 @@ describe("TokenIndex", () => {
       const withDefaults = new TokenIndex("graphemes");
       const explicit = new TokenIndex("graphemes", { k1: 1.2, b: 0.75 });
 
-      await withDefaults.notify("doc1", makeDoc(["a", "b", "c"]));
-      await explicit.notify("doc1", makeDoc(["a", "b", "c"]));
-      await withDefaults.notify("doc2", makeDoc(["a"]));
-      await explicit.notify("doc2", makeDoc(["a"]));
+      withDefaults.notify("doc1", makeDoc(["a", "b", "c"]));
+      explicit.notify("doc1", makeDoc(["a", "b", "c"]));
+      withDefaults.notify("doc2", makeDoc(["a"]));
+      explicit.notify("doc2", makeDoc(["a"]));
 
       expect(withDefaults.search(tokenQuery(["a"]), 5)).toEqual(
         explicit.search(tokenQuery(["a"]), 5),
@@ -98,8 +98,8 @@ describe("TokenIndex", () => {
 
     test("higher term frequency scores higher (all else equal)", async () => {
       const index = new TokenIndex("graphemes");
-      await index.notify("lowTf", makeDoc(["cat", "dog", "bird", "fish"]));
-      await index.notify("highTf", makeDoc(["cat", "cat", "cat", "fish"]));
+      index.notify("lowTf", makeDoc(["cat", "dog", "bird", "fish"]));
+      index.notify("highTf", makeDoc(["cat", "cat", "cat", "fish"]));
 
       const hits = index.search(tokenQuery(["cat"]), 5);
       expect(hits[0].id).toBe("highTf");
@@ -109,9 +109,9 @@ describe("TokenIndex", () => {
     test("lower document frequency (rarer term) scores higher", async () => {
       const index = new TokenIndex("graphemes");
       // "common" appears in every doc; "rare" appears in only one
-      await index.notify("doc1", makeDoc(["common", "rare"]));
-      await index.notify("doc2", makeDoc(["common"]));
-      await index.notify("doc3", makeDoc(["common"]));
+      index.notify("doc1", makeDoc(["common", "rare"]));
+      index.notify("doc2", makeDoc(["common"]));
+      index.notify("doc3", makeDoc(["common"]));
 
       const commonHits = index.search(tokenQuery(["common"]), 5);
       const rareHits = index.search(tokenQuery(["rare"]), 5);
@@ -127,9 +127,9 @@ describe("TokenIndex", () => {
       const index = new TokenIndex("graphemes");
       // Equal document lengths isolate term-frequency's effect on score
       // (holding length normalization constant), so higher tf sorts first.
-      await index.notify("low", makeDoc(["x", "y", "z"]));
-      await index.notify("high", makeDoc(["x", "x", "x"]));
-      await index.notify("mid", makeDoc(["x", "x", "y"]));
+      index.notify("low", makeDoc(["x", "y", "z"]));
+      index.notify("high", makeDoc(["x", "x", "x"]));
+      index.notify("mid", makeDoc(["x", "x", "y"]));
 
       const hits = index.search(tokenQuery(["x"]), 5);
       expect(hits.map((h) => h.id)).toEqual(["high", "mid", "low"]);
@@ -143,13 +143,13 @@ describe("TokenIndex", () => {
       const spaceB = new TokenIndex("graphemes");
 
       // "shared" term is common in space A (low IDF there) but rare in space B.
-      await spaceA.notify("doc1", makeDoc(["shared", "x"]));
-      await spaceA.notify("doc2", makeDoc(["shared", "y"]));
-      await spaceA.notify("doc3", makeDoc(["shared", "z"]));
+      spaceA.notify("doc1", makeDoc(["shared", "x"]));
+      spaceA.notify("doc2", makeDoc(["shared", "y"]));
+      spaceA.notify("doc3", makeDoc(["shared", "z"]));
 
-      await spaceB.notify("doc1", makeDoc(["shared", "x"]));
-      await spaceB.notify("doc2", makeDoc(["other", "y"]));
-      await spaceB.notify("doc3", makeDoc(["other", "z"]));
+      spaceB.notify("doc1", makeDoc(["shared", "x"]));
+      spaceB.notify("doc2", makeDoc(["other", "y"]));
+      spaceB.notify("doc3", makeDoc(["other", "z"]));
 
       const scoreInA = spaceA.search(tokenQuery(["shared"]), 5).find((h) => h.id === "doc1")!.score;
       const scoreInB = spaceB.search(tokenQuery(["shared"]), 5).find((h) => h.id === "doc1")!.score;
@@ -163,16 +163,16 @@ describe("TokenIndex", () => {
   describe("search", () => {
     test("returns an empty array when the query has no tokens for its key", async () => {
       const index = new TokenIndex("graphemes");
-      await index.notify("id-1", makeDoc(["hello"]));
+      index.notify("id-1", makeDoc(["hello"]));
 
       expect(index.search({}, 5)).toEqual([]);
     });
 
     test("respects the k parameter", async () => {
       const index = new TokenIndex("graphemes");
-      await index.notify("id-1", makeDoc(["a"]));
-      await index.notify("id-2", makeDoc(["a"]));
-      await index.notify("id-3", makeDoc(["a"]));
+      index.notify("id-1", makeDoc(["a"]));
+      index.notify("id-2", makeDoc(["a"]));
+      index.notify("id-3", makeDoc(["a"]));
 
       const hits = index.search(tokenQuery(["a"]), 2);
       expect(hits).toHaveLength(2);

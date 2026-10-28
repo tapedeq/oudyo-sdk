@@ -40,7 +40,7 @@ export class SearchContext {
 
   async search(query: SearchQuery, options: SearchOptions): Promise<RankedHit[]> {
     const results = await Promise.all(
-      this.indexes.map((idx: Index) => idx.search(query, options.numCandidates || 25)),
+      this.indexes.map((idx: Index) => Promise.resolve(idx.search(query, options.numCandidates || 25))),
     );
     return fuse(results, { weights: this.options.weights, k: 60 }).slice(
       0,

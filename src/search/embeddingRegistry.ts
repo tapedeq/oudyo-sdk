@@ -2,6 +2,7 @@ import type { AudioSegment, DataFields, Document, Index } from "./types";
 
 import { sleep } from "./utils";
 import type { PersistenceAdapter } from "./persistenceAdapter";
+import { getLogger } from "./logger";
 
 export class EmbeddingRegistry {
   private documents: Map<string, Document> = new Map<string, Document>();
@@ -19,7 +20,7 @@ export class EmbeddingRegistry {
     const doc = { filePath, offsetMs, durationMs, fields };
     this.documents.set(id, doc);
     this.filePaths.add(filePath);
-    await Promise.all(this.listeners.map((l) => l.notify(id, doc)));
+    await Promise.all(this.listeners.map((l) => Promise.resolve(l.notify(id, doc))));
   }
 
   get(id: string): Document | undefined {
@@ -84,7 +85,7 @@ export class EmbeddingRegistry {
   async load(persistanceAdapter: PersistenceAdapter) {
     const bytes = await persistanceAdapter.read("documents.json");
     if (bytes === null) {
-      console.error("Attempting to load non-existent index");
+      getLogger().error("Attempting to load non-existent index");
       return;
     }
     const json = new TextDecoder().decode(bytes);
