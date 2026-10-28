@@ -11,6 +11,7 @@ The Oudyo API's `search_by_lyrics` mode now returns per-chunk token data (graphe
 - Export the new public types/classes from `src/indexing/index.ts`.
 
 **Out of scope for this change** (explicitly deferred, needs further product decisions):
+
 - Any "search lyrics" convenience method, discovery-mode toggling, or default weighting between vector and keyword results — these are caller/application-level decisions built on top of `fuse()`, not SDK primitives.
 - Query-time tokenization (phonemizing a raw search string into graphemes/phonemes/n-grams) — unresolved whether that happens server-side or in the SDK.
 - Any change to `IndexStore.search()`'s existing return shape (`{ segment, distance }`) — its results are already sorted best-first, which is all `fuse()` requires; adapting an HNSW hit to `{ id, score }` for fusion is a caller-side concern, not an `IndexStore` responsibility.
@@ -18,10 +19,12 @@ The Oudyo API's `search_by_lyrics` mode now returns per-chunk token data (graphe
 ## Capabilities
 
 ### New Capabilities
+
 - `index-bm25`: pure, no-tokenizer BM25 inverted index (per-term-space) for exact-match search over pre-tokenized lyric content, keyed by `IndexStore` segment ids, with its own JSON persistence via `PersistenceAdapter`.
 - `index-rrf`: Reciprocal Rank Fusion utility for combining any number of independently-produced ranked hit lists into one ranked list.
 
 ### Modified Capabilities
+
 - `index-storage`: `IndexStore.addEmbeddings()` gains an optional `onSegment` callback fired per created segment (with its tokens and model), so other indices can be populated in lockstep with vector indexing without `IndexStore` acquiring a dependency on them.
 
 ## Impact

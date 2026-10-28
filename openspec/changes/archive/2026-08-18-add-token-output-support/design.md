@@ -7,10 +7,12 @@ This change adds a new `TokenChunk` type carrying per-chunk token data (grapheme
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Expose the new `tokens` field on `SearchEmbedding` and `ChunkEmbedding` with correct, working, idiomatically-named TypeScript types.
 - Actually populate camelCase fields correctly at runtime (not just at the type level), rather than replicating the existing `totalMinutes`/`total_minutes`-style mismatch.
 
 **Non-Goals:**
+
 - Fixing the pre-existing `totalMinutes`/`chunkDuration` naming mismatch (tracked separately for a near-term release).
 - Introducing a general request/response (de)serialization layer for camelCase mapping across the whole SDK.
 - Modeling per-mode field guarantees (e.g. "tokens is non-null when mode is search_by_lyrics") via discriminated unions — the current flat type design doesn't support this without a broader refactor.

@@ -1,11 +1,11 @@
 // commitlint.config.js
-import conventional from '@commitlint/config-conventional';
+import conventional from "@commitlint/config-conventional";
 
-const [level, applicable, types] = conventional.rules['type-enum'];
+const [level, applicable, types] = conventional.rules["type-enum"];
 
 export default {
-  extends: ['@commitlint/config-conventional'],
+  extends: ["@commitlint/config-conventional"],
   rules: {
-    'type-enum': [level, applicable, [...types, 'agents']],
+    "type-enum": [level, applicable, [...types, "agents"]],
   },
 };

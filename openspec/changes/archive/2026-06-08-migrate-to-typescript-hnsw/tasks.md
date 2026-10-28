@@ -1,7 +1,7 @@
 ## 1. Dependency Migration
 
 - [x] 1.1 Remove `usearch` from package.json dependencies
-- [x] 1.2 Add `hnsw@1.1.1` to package.json dependencies  
+- [x] 1.2 Add `hnsw@1.1.1` to package.json dependencies
 - [x] 1.3 Run `pnpm install` to update lockfile
 
 ## 2. Type Definitions

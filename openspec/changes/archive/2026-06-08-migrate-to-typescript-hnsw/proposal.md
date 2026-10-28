@@ -17,33 +17,40 @@ The indexing module currently uses `usearch`, a Node.js native addon that requir
 ## Capabilities
 
 ### New Capabilities
+
 - `index-wasm-persistence`: Buffer-based index serialization and deserialization that works across all JavaScript runtimes
 
 ### Modified Capabilities
+
 - `index-storage`: REQUIREMENTS CHANGE - IndexStore construction becomes async; capacity limits enforced; HNSW parameters become configurable
 
 ## Impact
 
 **Affected Code:**
+
 - `src/indexing/store.ts` - Complete rewrite for WASM API
 - `src/indexing/types.ts` - Add config interfaces, update manifest schema
 - `tests/indexing/store.test.ts` - Update for async initialization
 - `tests/indexing/pipeline.test.ts` - Update for async store creation
 
 **API Changes:**
+
 - `IndexStore.create()` becomes async - users must add `await`
 - New optional configuration parameter for HNSW tuning
 
 **Dependencies:**
+
 - Remove: `usearch` (Node.js native addon)
 - Add: `hnsw@1.1.1` (~90KB, pure TypeScript)
 - Works in Node.js, browsers, Tauri, Deno, Bun - zero native dependencies
 
 **Systems:**
+
 - Enables indexing in Tauri browser contexts (primary motivation)
 - Works in all JavaScript runtimes: Node.js, browsers, Deno, Bun, Cloudflare Workers
 
 **Breaking Changes:**
+
 - Existing code must add `await` before `IndexStore.create()` calls
 - Indexes created with usearch are incompatible with hnsw (no migration path needed - no existing users)
 - JSON serialization format may evolve (package is 3 months old, but stable API)

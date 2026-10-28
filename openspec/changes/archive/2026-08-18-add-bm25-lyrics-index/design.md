@@ -5,6 +5,7 @@
 The `client-token-output` change (already shipped) added `tokens: TokenChunk | null` to `ChunkEmbedding`, populated only when `model.mode === 'search_by_lyrics'`. In practice: **every chunk is always embedded; only `search_by_lyrics` chunks additionally get tokens.** HNSW coverage is therefore always a superset of BM25 coverage — there is no case where a chunk needs a BM25 document but has no corresponding vector/segment.
 
 For `search_by_lyrics`, the two available signals answer genuinely different questions, not redundant ones:
+
 - **Vector (sentence-transformer embedding of the transcribed text)** — semantic/discovery: "something about summer," paraphrase-tolerant, not exact-match.
 - **Tokens (graphemes/phonemes/phoneme-n-grams)** — exact/near-exact: the literal half-remembered line.
 
@@ -15,12 +16,14 @@ A reference BM25 implementation (three-space `MultiSpaceBM25` wrapping per-space
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Add a standalone, pure-TypeScript BM25 index (`bm25.ts`) usable as three independent term-space indices (grapheme, phoneme, phoneme-n-gram), keyed by the same `segmentId` `IndexStore` already mints.
 - Add a standalone, pure RRF utility (`rrf.ts`) that combines any number of ranked hit lists — usable both for fusing the three BM25 spaces together and for fusing BM25 with vector search, via the same code path.
 - Let BM25 (or any future index) observe newly-created segment ids and their tokens without `IndexStore` taking on a dependency on BM25.
 - Keep `bm25.ts` and `rrf.ts` mutually ignorant of `store.ts` and of each other beyond the shared `RankedHit` shape — "shared interface, no shared implementation."
 
 **Non-Goals:**
+
 - A "search lyrics" convenience API, a discovery-mode toggle, or default vector/keyword weighting. These are application-level decisions layered on `fuse()`; the SDK primitives stay unopinionated about them (a caller decides which lists to pass to `fuse()` and what weights to use).
 - Query-time tokenization of a raw search string into graphemes/phonemes/n-grams (unresolved whether this is a server-side or SDK concern — see Open Questions).
 - Changing `IndexStore.search()`'s existing `{ segment, distance }` return shape. Its results are already emitted best-first (see Decisions, "sort contract"); that is all `fuse()` needs.
@@ -54,14 +57,17 @@ Keep the reference `BM25Index` class close to as-is — its `search()` already r
 - **Keep, as a plain helper (not a class)**: `flattenNGrams` — still needed to turn `phonemeNGrams: string[][]` into opaque `string[]` tokens for the n-gram space's `BM25Index`.
 - **Drop entirely**: `MultiSpaceBM25` class, `makeChunkId`/`parseChunkId`/`CHUNK_ID_SEPARATOR`/`OFFSET_PAD_WIDTH`/`chunksByPath`/`getChunkIdsForFile`, and `searchBlended()`. All of this existed to solve identity and blending — identity is now `segmentId` (no encoding needed) and blending is now RRF (`rrf.ts`), a generic capability neither BM25 space needs to own.
 - Doc ids across all three spaces are `AudioSegment.segmentId`. A segment with `tokens === null` (no lyrics) is simply never added to any BM25 space — `BM25Index.has(id)` already models sparse coverage correctly with no special-casing.
-- Grouping the three spaces (grapheme/phoneme/n-gram) together is a low-stakes implementation detail — a plain `Record<LyricSpace, BM25Index>` (or three separate fields/variables) both satisfy "they travel together"; this design doesn't mandate a container class, since the thing being rejected is *behavior* (blending, id encoding) bolted onto the grouping, not the grouping itself.
-- Persistence: each `BM25Index` keeps its own `toJSON()`/`fromJSON()` (sync, self-contained). A thin `save(persistence)`/`load(persistence)` pair (mirroring `IndexStore.save()`'s pattern of looping and writing one file per index) handles the async `PersistenceAdapter` I/O for the three spaces. This is deliberately *not* the same interface as `IndexStore.save()`/`load()` — BM25 doesn't need a manifest carrying HNSW-specific config (`M`, `efConstruction`, `maxElements`), and forcing shared persistence machinery would either bloat BM25's format or strip metadata HNSW needs. Both consume the same `PersistenceAdapter`; neither shares a base class or manifest shape.
+- Grouping the three spaces (grapheme/phoneme/n-gram) together is a low-stakes implementation detail — a plain `Record<LyricSpace, BM25Index>` (or three separate fields/variables) both satisfy "they travel together"; this design doesn't mandate a container class, since the thing being rejected is _behavior_ (blending, id encoding) bolted onto the grouping, not the grouping itself.
+- Persistence: each `BM25Index` keeps its own `toJSON()`/`fromJSON()` (sync, self-contained). A thin `save(persistence)`/`load(persistence)` pair (mirroring `IndexStore.save()`'s pattern of looping and writing one file per index) handles the async `PersistenceAdapter` I/O for the three spaces. This is deliberately _not_ the same interface as `IndexStore.save()`/`load()` — BM25 doesn't need a manifest carrying HNSW-specific config (`M`, `efConstruction`, `maxElements`), and forcing shared persistence machinery would either bloat BM25's format or strip metadata HNSW needs. Both consume the same `PersistenceAdapter`; neither shares a base class or manifest shape.
 
 ### RRF: pure, N-ary, weighted, no persistence, no config coupling
 
 ```ts
-interface RankedHit { id: string; score: number }
-function fuse(lists: RankedHit[][], options?: { weights?: number[]; k?: number }): RankedHit[]
+interface RankedHit {
+  id: string;
+  score: number;
+}
+function fuse(lists: RankedHit[][], options?: { weights?: number[]; k?: number }): RankedHit[];
 ```
 
 - **N-ary, not pairwise.** RRF's `score(d) = Σ w_i / (k + rank_i(d))` sums independent per-list terms; computing it in one pass over all lists is not equivalent to staged pairwise fusion unless the intermediate stage re-derives fresh integer ranks from a fused score (a different, iterative technique) — one-shot N-ary avoids that ambiguity and directly supports the "three BM25 spaces + optional vector list" case (up to 4 lists) without nesting calls.

@@ -1,8 +1,8 @@
-import fs from 'node:fs/promises';
-import nodePath from 'node:path';
+import fs from "node:fs/promises";
+import nodePath from "node:path";
 
 export interface PersistenceAdapter {
-  read(path: string) : Promise<Uint8Array | null>; // null if file doesn't exist
+  read(path: string): Promise<Uint8Array | null>; // null if file doesn't exist
   write(path: string, data: Uint8Array): Promise<void>;
   exists(path: string): Promise<boolean>;
   join(...segments: string[]): string;
@@ -11,7 +11,10 @@ export interface PersistenceAdapter {
 }
 
 export class ScopedPersistenceAdapter implements PersistenceAdapter {
-  constructor(private readonly inner: PersistenceAdapter, private readonly prefix: string) {}
+  constructor(
+    private readonly inner: PersistenceAdapter,
+    private readonly prefix: string,
+  ) {}
   read(path: string): Promise<Uint8Array | null> {
     return this.inner.read(this.inner.join(this.prefix, path));
   }
@@ -32,12 +35,12 @@ export class ScopedPersistenceAdapter implements PersistenceAdapter {
 export class NodeFsPersistence implements PersistenceAdapter {
   constructor(private readonly baseDir: string) {}
 
-  async read(path: string) : Promise<Uint8Array | null>{
+  async read(path: string): Promise<Uint8Array | null> {
     const full = this.join(this.baseDir, path);
     try {
       return new Uint8Array(await fs.readFile(full));
     } catch (e: any) {
-      if (e.code === 'ENOENT') return null;
+      if (e.code === "ENOENT") return null;
       throw e;
     }
   }
@@ -49,12 +52,13 @@ export class NodeFsPersistence implements PersistenceAdapter {
   }
 
   async exists(path: string): Promise<boolean> {
-    return fs.access(this.join(this.baseDir, path))
+    return fs
+      .access(this.join(this.baseDir, path))
       .then(() => true)
       .catch(() => false);
   }
 
-  join(...segments: string[]) : string {
+  join(...segments: string[]): string {
     return nodePath.join(...segments);
   }
 

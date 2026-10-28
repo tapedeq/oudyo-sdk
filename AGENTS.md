@@ -54,6 +54,7 @@ tests/
 ## SDK Architecture
 
 **`src/client/index.ts`** contains the entire SDK:
+
 - `OudyoClient` class: HTTP client for Oudyo API
 - Key methods: `indexAudio()`, `searchByAudio()`, `searchByText()`, `getJobResult()`, `waitForJob()`
 - Uses native `fetch`, `FormData`, `Blob` (DOM APIs)
@@ -69,6 +70,7 @@ tests/
 ## OpenSpec Workflow
 
 This repo uses OpenSpec (`openspec/` dir) with spec-driven workflow:
+
 - Config: `openspec/config.yaml`
 - OpenCode skills available: `openspec-propose`, `openspec-apply-change`, `openspec-explore`, `openspec-archive-change`
 
@@ -91,6 +93,7 @@ This repo uses OpenSpec (`openspec/` dir) with spec-driven workflow:
 ## Indexing Module
 
 The `src/indexing/` module provides local vector search for audio embeddings:
+
 - **IndexStore**: Manages HNSW vector indexes and segment metadata
   - Factory methods: `await IndexStore.create(persistence, config?)` and `await IndexStore.load(persistence)`
   - Configurable HNSW parameters: `maxElements`, `M`, `efConstruction`, `efSearch`
@@ -104,4 +107,5 @@ The `src/indexing/` module provides local vector search for audio embeddings:
 ## Planned modules
 
 One additional module planned:
+
 - `analysis` for simple audio analysis (key and tempo)

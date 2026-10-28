@@ -1,8 +1,4 @@
 {
-  "entryPoints": [
-    "src/index.ts",
-    "src/client/index.ts",
-    "src/search/index.ts",
-  ],
+  "entryPoints": ["src/index.ts", "src/client/index.ts", "src/search/index.ts"],
   "out": "docs"
 }

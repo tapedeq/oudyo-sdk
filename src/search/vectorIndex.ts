@@ -1,5 +1,5 @@
-import { HNSW } from 'hnsw';
-import type { DataFields, Document, Index, RankedHit, SearchQuery } from './types.ts';
+import { HNSW } from "hnsw";
+import type { DataFields, Document, Index, RankedHit, SearchQuery } from "./types.ts";
 
 export interface VectorIndexConfig {
   maxElements?: number;
@@ -29,7 +29,7 @@ export class VectorIndex implements Index {
     };
   }
 
-  check (fields: DataFields): boolean {
+  check(fields: DataFields): boolean {
     return true;
   }
 
@@ -39,10 +39,14 @@ export class VectorIndex implements Index {
 
     const currentSize = this.ids.length;
     if (currentSize >= this.config.maxElements) {
-      throw new Error(`Index full: ${currentSize}/${this.config.maxElements}. Cannot add more vectors.`);
+      throw new Error(
+        `Index full: ${currentSize}/${this.config.maxElements}. Cannot add more vectors.`,
+      );
     }
     if (currentSize / this.config.maxElements >= 0.9) {
-      console.warn(`Index approaching capacity: ${currentSize}/${this.config.maxElements} (${Math.round(currentSize / this.config.maxElements * 100)}%)`);
+      console.warn(
+        `Index approaching capacity: ${currentSize}/${this.config.maxElements} (${Math.round((currentSize / this.config.maxElements) * 100)}%)`,
+      );
     }
 
     if (!this.hnsw) {
@@ -50,7 +54,7 @@ export class VectorIndex implements Index {
         this.config.M,
         this.config.efConstruction,
         vector.length,
-        'cosine',
+        "cosine",
         this.config.efSearch,
       );
     }

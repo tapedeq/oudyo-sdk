@@ -10,7 +10,10 @@ import type { DataFields, Document, Index, LyricsTokens, RankedHit, SearchQuery 
 export class TokenIndex implements Index {
   private readonly bm25: BM25Index;
 
-  constructor(private key: keyof LyricsTokens, params?: BM25Params) {
+  constructor(
+    private key: keyof LyricsTokens,
+    params?: BM25Params,
+  ) {
     this.bm25 = new BM25Index(params);
   }
 
@@ -29,7 +32,7 @@ export class TokenIndex implements Index {
 
   check(fields: DataFields): boolean {
     if (!fields.lyricsTokens) return false;
-    else return true
+    else return true;
   }
 }
 
@@ -206,7 +209,7 @@ class BM25Index {
   toJSON(): BM25IndexJSON {
     const docIds = Array.from(this.docTermFreqs.keys());
     const idToIndex = new Map(docIds.map((id, index) => [id, index]));
-    const docLengths = docIds.map(id => this.docLengths.get(id)!);
+    const docLengths = docIds.map((id) => this.docLengths.get(id)!);
 
     const postings: Array<[string, Array<[number, number]>]> = [];
     for (const [term, postingList] of this.postings) {
@@ -245,4 +248,3 @@ class BM25Index {
     return index;
   }
 }
-

@@ -19,7 +19,7 @@ export class SearchContext {
 
   constructor(readonly options: SearchContextOptions) {
     this.initializeIndices();
-  };
+  }
 
   /*
    * Need special index logic (e.g. lyrics search)?
@@ -40,11 +40,12 @@ export class SearchContext {
 
   async search(query: SearchQuery, options: SearchOptions): Promise<RankedHit[]> {
     const results = await Promise.all(
-      this.indexes.map(
-        (idx: Index) => idx.search(query, options.numCandidates || 25)
-      )
-    )
-    return fuse(results, { weights: this.options.weights, k: 60 }).slice(0, options.numCandidates || 25);
+      this.indexes.map((idx: Index) => idx.search(query, options.numCandidates || 25)),
+    );
+    return fuse(results, { weights: this.options.weights, k: 60 }).slice(
+      0,
+      options.numCandidates || 25,
+    );
   }
 }
 
@@ -54,7 +55,7 @@ export class LyricsSearchContext extends SearchContext {
     for (const key of keys) {
       const index = new TokenIndex(key);
       this.registry.register(index);
-      this.indexes.push(index)
+      this.indexes.push(index);
     }
     const index = new VectorIndex();
     this.registry.register(index);

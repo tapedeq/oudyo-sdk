@@ -7,15 +7,17 @@ The Oudyo API's search-by-lyrics mode returns per-chunk token data (graphemes, p
 - Add a `TokenChunk` interface (`graphemes: string[]`, `phonemes: string[]`, `phonemeNGrams: string[][]`) to `src/client/index.ts`, and map it from the API's `tokens`/`phoneme_ngrams` wire fields at response time.
 - Add a `tokens: TokenChunk | null` field to `SearchEmbedding`.
 - Add a `tokens: TokenChunk | null` field to `ChunkEmbedding`.
-- Note: `tokens` stays optional/nullable at the type level for *all* embedding modes, even though search-by-lyrics responses always populate it. The SDK's flat type design doesn't currently model per-mode guarantees (that would need a discriminated union keyed on `model.mode`), so callers should treat `tokens` as effectively required when `model.mode === 'search_by_lyrics'`.
+- Note: `tokens` stays optional/nullable at the type level for _all_ embedding modes, even though search-by-lyrics responses always populate it. The SDK's flat type design doesn't currently model per-mode guarantees (that would need a discriminated union keyed on `model.mode`), so callers should treat `tokens` as effectively required when `model.mode === 'search_by_lyrics'`.
 - Update tests to cover presence and absence of `tokens` in search and job-result responses.
 
 ## Capabilities
 
 ### New Capabilities
+
 - `client-token-output`: SDK support for exposing per-chunk token data (graphemes, phonemes, phoneme n-grams) returned by search-by-lyrics embeddings.
 
 ### Modified Capabilities
+
 - None (no existing capability covers embedding/search response shapes yet).
 
 ## Impact

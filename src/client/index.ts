@@ -1,13 +1,13 @@
-export type ComputeJobStatus = "pending" | "error" | "processing" | "success"
-export type EmbeddingMode = 
-  | 'search_by_example'
-  | 'search_by_lyrics'
-  | 'search_by_description'
+export type ComputeJobStatus = "pending" | "error" | "processing" | "success";
+export type EmbeddingMode = "search_by_example" | "search_by_lyrics" | "search_by_description";
 
 export class OudyoApiError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
     super(message);
-    this.name = 'OudyoApiError';
+    this.name = "OudyoApiError";
   }
 }
 
@@ -88,19 +88,22 @@ interface RawTokenChunk {
 }
 
 /** Raw wire shape of `searchByAudio`/`searchByText` responses, prior to mapping. */
-type RawSearchResponse = Omit<SearchResponse, 'embedding'> & {
-  embedding: Omit<SearchEmbedding, 'tokens'> & { tokens?: RawTokenChunk | null };
+type RawSearchResponse = Omit<SearchResponse, "embedding"> & {
+  embedding: Omit<SearchEmbedding, "tokens"> & { tokens?: RawTokenChunk | null };
 };
 
 /** Raw wire shape of `getJobResult` responses, prior to mapping. */
-type RawEmbeddingResponse = Omit<EmbeddingResponse, 'embeddings'> & {
-  embeddings: (Omit<EmbeddingsWithModel, 'chunks'> & {
-    chunks: (Omit<ChunkEmbedding, 'tokens'> & { tokens?: RawTokenChunk | null })[];
+type RawEmbeddingResponse = Omit<EmbeddingResponse, "embeddings"> & {
+  embeddings: (Omit<EmbeddingsWithModel, "chunks"> & {
+    chunks: (Omit<ChunkEmbedding, "tokens"> & { tokens?: RawTokenChunk | null })[];
   })[];
 };
 
 /** Raw usage limit with all possible values. Currently only monthy is really supported */
-type RawUsageLimit = Omit<UsageLimit, 'nextReset'> & { next_reset: Date; frequency: 'monthly' | 'weekly' | 'every_5_hours' };
+type RawUsageLimit = Omit<UsageLimit, "nextReset"> & {
+  next_reset: Date;
+  frequency: "monthly" | "weekly" | "every_5_hours";
+};
 
 /**
  * Convert the API's raw `tokens` wire object (or `null`/`undefined`) into a
@@ -131,9 +134,9 @@ function mapSearchResponse(raw: RawSearchResponse): SearchResponse {
 function mapEmbeddingResponse(raw: RawEmbeddingResponse): EmbeddingResponse {
   return {
     ...raw,
-    embeddings: raw.embeddings.map(embedding => ({
+    embeddings: raw.embeddings.map((embedding) => ({
       ...embedding,
-      chunks: embedding.chunks.map(chunk => ({
+      chunks: embedding.chunks.map((chunk) => ({
         ...chunk,
         tokens: mapTokenChunk(chunk.tokens),
       })),
@@ -142,12 +145,12 @@ function mapEmbeddingResponse(raw: RawEmbeddingResponse): EmbeddingResponse {
 }
 
 export class OudyoClient {
-  private readonly baseUrl: string
-  private readonly apiKey: string
-  private readonly jobTimeoutMs: number
+  private readonly baseUrl: string;
+  private readonly apiKey: string;
+  private readonly jobTimeoutMs: number;
 
   constructor(config: OudyoClientConfig) {
-    this.baseUrl = config.baseUrl.replace(/\/$/, '');
+    this.baseUrl = config.baseUrl.replace(/\/$/, "");
     this.apiKey = config.apiKey;
     this.jobTimeoutMs = config.jobTimeoutMs || 5000;
   }
@@ -158,9 +161,9 @@ export class OudyoClient {
    * @returns a list of EmbeddingModel instances available via the API
    * @throws {OudyoApiError} If the request fails or the API key is invalid
    */
-  async getEmbeddingModels() : Promise<EmbeddingModel[]> {
-    const response = await this.request('/embeddings/');
-    return response.json()
+  async getEmbeddingModels(): Promise<EmbeddingModel[]> {
+    const response = await this.request("/embeddings/");
+    return response.json();
   }
 
   /**
@@ -169,20 +172,20 @@ export class OudyoClient {
    * @returns UsageLimit object for the authenticated user
    * @throws {OudyoApiError} if the request fails or the API key is invalid
    */
-  async getUsageLimit() : Promise<UsageLimit> {
-    const response = await this.request('/limits/');
+  async getUsageLimit(): Promise<UsageLimit> {
+    const response = await this.request("/limits/");
     const payload: RawUsageLimit[] = await response.json();
 
     for (let candidate of payload) {
-      if (candidate.frequency === 'monthly') {
+      if (candidate.frequency === "monthly") {
         return {
           current: candidate.current,
           limit: candidate.limit,
-          nextReset: candidate.next_reset
-        }
+          nextReset: candidate.next_reset,
+        };
       }
     }
-    throw new OudyoApiError(500, 'No limit received');
+    throw new OudyoApiError(500, "No limit received");
   }
 
   /**
@@ -197,15 +200,18 @@ export class OudyoClient {
    * @returns A compute job containing information about the scheduled indexing job and it's status.
    * @throws {OudyoApiError} If the request fails or the API key is invalid
    */
-  async indexAudio(audioFile: Blob, embeddingModels: EmbeddingModel[]): Promise<ComputeJobResponse> {
+  async indexAudio(
+    audioFile: Blob,
+    embeddingModels: EmbeddingModel[],
+  ): Promise<ComputeJobResponse> {
     const form = new FormData();
-    form.append('audio_file', audioFile);
-    form.append('embedding_types', JSON.stringify(embeddingModels));
+    form.append("audio_file", audioFile);
+    form.append("embedding_types", JSON.stringify(embeddingModels));
 
-    const response = await this.request('/embeddings/index', {
-      method: 'POST',
+    const response = await this.request("/embeddings/index", {
+      method: "POST",
       body: form,
-    })
+    });
 
     return response.json();
   }
@@ -220,13 +226,13 @@ export class OudyoClient {
    * @returns A seach response containing a single embedding vector and an id.
    * @throws {OudyoApiError} If the request fails or the API key is invalid
    */
-  async searchByAudio(audioFile: Blob, embeddingModel: EmbeddingModel) : Promise<SearchResponse> {
+  async searchByAudio(audioFile: Blob, embeddingModel: EmbeddingModel): Promise<SearchResponse> {
     const form = new FormData();
-    form.append('audio_file', audioFile);
-    form.append('embedding_type', JSON.stringify(embeddingModel));
+    form.append("audio_file", audioFile);
+    form.append("embedding_type", JSON.stringify(embeddingModel));
 
-    const response = await this.request('/embeddings/search/audio', {
-      method: 'POST',
+    const response = await this.request("/embeddings/search/audio", {
+      method: "POST",
       body: form,
     });
 
@@ -244,11 +250,11 @@ export class OudyoClient {
    * @returns A seach response containing a single embedding vector and an id.
    * @throws {OudyoApiError} If the request fails or the API key is invalid
    */
-  async searchByText(text: string, embeddingModel: EmbeddingModel) : Promise<SearchResponse> {
-    const response = await this.request('/embeddings/search/text', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({text, embedding_type: embeddingModel }),
+  async searchByText(text: string, embeddingModel: EmbeddingModel): Promise<SearchResponse> {
+    const response = await this.request("/embeddings/search/text", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, embedding_type: embeddingModel }),
     });
 
     const data: RawSearchResponse = await response.json();
@@ -263,7 +269,7 @@ export class OudyoClient {
    *    Note that this can potentially be **many** embedding vectors.
    * @throws {OudyoApiError} If the request fails or the API key is invalid or if the embedding failed.
    */
-  async getJobResult(id: string) : Promise<EmbeddingResponse> {
+  async getJobResult(id: string): Promise<EmbeddingResponse> {
     const response = await this.request(`/jobs/${id}`);
     const data: RawEmbeddingResponse = await response.json();
     return mapEmbeddingResponse(data);
@@ -280,7 +286,10 @@ export class OudyoClient {
    *    Note that this can potentially be **many** embedding vectors.
    * @throws {OudyoApiError} If the request fails or the API key is invalid or if the embedding wasn't successful within the timeout.
    */
-  async waitForJob(id: string, opts?: { intervalMs?: number;  timeoutMs?: number, maxIntervalMs?: number }) : Promise<EmbeddingResponse> {
+  async waitForJob(
+    id: string,
+    opts?: { intervalMs?: number; timeoutMs?: number; maxIntervalMs?: number },
+  ): Promise<EmbeddingResponse> {
     let intervalMs = opts?.intervalMs ?? 3000;
     const maxIntervalMs = opts?.maxIntervalMs ?? 10000;
     const timeoutMs = opts?.timeoutMs ?? this.jobTimeoutMs;
@@ -289,10 +298,10 @@ export class OudyoClient {
     while (Date.now() < deadline) {
       const result = await this.getJobResult(id);
 
-      if (result.status === 'success') return result;
-      if (result.status === 'error') throw new OudyoApiError(500, `Job ${id} failed.`);
+      if (result.status === "success") return result;
+      if (result.status === "error") throw new OudyoApiError(500, `Job ${id} failed.`);
 
-      await new Promise(resolve => setTimeout(resolve, intervalMs));
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
       intervalMs = Math.min(1.1 * intervalMs, maxIntervalMs);
     }
 
@@ -305,23 +314,23 @@ export class OudyoClient {
    * @param searchId - id of the search response from which the file was selected
    * @param selectedFile - the file that was actually selected
    */
-  async recordSelection(searchId: string, selectedFile: Blob) : Promise<void> {
+  async recordSelection(searchId: string, selectedFile: Blob): Promise<void> {
     const selectedFileHash = await hashBlob(selectedFile);
 
     try {
-      await this.request('/telemetry/selection', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      await this.request("/telemetry/selection", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ search_id: searchId, selected_filehash: selectedFileHash }),
       });
-    } catch (e) {}  // silence errors. This is a side effect
+    } catch (e) {} // silence errors. This is a side effect
   }
 
-  private async request(path: string, init?: RequestInit) : Promise<Response> {
+  private async request(path: string, init?: RequestInit): Promise<Response> {
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
       headers: {
-        'x-api-key': this.apiKey,
+        "x-api-key": this.apiKey,
         ...init?.headers,
       },
     });
@@ -335,9 +344,9 @@ export class OudyoClient {
   }
 }
 
-async function hashBlob(blob: Blob) : Promise<string> {
+async function hashBlob(blob: Blob): Promise<string> {
   const buffer = await blob.arrayBuffer();
-  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }

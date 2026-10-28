@@ -18,13 +18,11 @@ export class OudyoSearchClient {
       const context = this.registries.get(key);
       if (!context) {
         this.registries.set(
-          key, 
-          (
-            model.mode == "search_by_lyrics"
-            ? new LyricsSearchContext({version: model.version})
-            : new SearchContext({version: model.version})
-          )
-        )
+          key,
+          model.mode == "search_by_lyrics"
+            ? new LyricsSearchContext({ version: model.version })
+            : new SearchContext({ version: model.version }),
+        );
       }
     }
   }
@@ -33,7 +31,12 @@ export class OudyoSearchClient {
     this.apiClient = apiClient;
   }
 
-  async indexFile(blob: Blob, path: string, models: EmbeddingModel[], onComplete?: (path: string, numChunks: number, skipped: boolean) => void) {
+  async indexFile(
+    blob: Blob,
+    path: string,
+    models: EmbeddingModel[],
+    onComplete?: (path: string, numChunks: number, skipped: boolean) => void,
+  ) {
     const missingModels = this.missingModels(path, models);
     let skipped = false;
     if (missingModels.length === 0) {
@@ -43,52 +46,54 @@ export class OudyoSearchClient {
       skipped = true;
     }
     const indexResponse = await this.apiClient.indexAudio(blob, missingModels);
-    const embeddingResponse = await this.apiClient.waitForJob(indexResponse.id,
-      {intervalMs: 3000, timeoutMs: 25000}
-    );
+    const embeddingResponse = await this.apiClient.waitForJob(indexResponse.id, {
+      intervalMs: 3000,
+      timeoutMs: 25000,
+    });
 
     let numChunks = 0;
     for (const embedding of embeddingResponse.embeddings) {
       const key = spaceId(embedding.model);
       const context = this.registries.get(key);
       if (!context) {
-        continue
+        continue;
       }
 
       for (const chunk of embedding.chunks) {
         await context.registry.create(
           path,
-          1000*chunk.start,
-          1000*embeddingResponse.chunkDuration,
+          1000 * chunk.start,
+          1000 * embeddingResponse.chunkDuration,
           {
             vector: chunk.vector,
             lyricsTokens: this.unifyTokens(chunk.tokens),
-          }
-        )
+          },
+        );
       }
       numChunks += embedding.chunks.length;
     }
     onComplete && onComplete(path, numChunks, skipped);
   }
 
-  listFiles(model: EmbeddingModel) : string[] {
+  listFiles(model: EmbeddingModel): string[] {
     const context = this.registries.get(spaceId(model));
-    if (!context)
-      throw new Error(`No indexing for ${spaceId(model)}.`)
+    if (!context) throw new Error(`No indexing for ${spaceId(model)}.`);
     return context.registry.listFiles();
   }
 
-  countChunks(model: EmbeddingModel) : number {
+  countChunks(model: EmbeddingModel): number {
     const context = this.registries.get(spaceId(model));
-    if (!context)
-      throw new Error(`No indexing for ${spaceId(model)}.`)
+    if (!context) throw new Error(`No indexing for ${spaceId(model)}.`);
     return context.registry.list().length;
   }
 
-  async search(model: EmbeddingModel, query: string | Blob, options?: SearchOptions) : Promise<SearchResult> {
+  async search(
+    model: EmbeddingModel,
+    query: string | Blob,
+    options?: SearchOptions,
+  ): Promise<SearchResult> {
     const context = this.registries.get(spaceId(model));
-    if (!context)
-      throw new Error(`No indexing for ${spaceId(model)}.`)
+    if (!context) throw new Error(`No indexing for ${spaceId(model)}.`);
 
     let queryResponse: SearchResponse;
     if (model.mode === "search_by_example") {
@@ -106,37 +111,28 @@ export class OudyoSearchClient {
     const searchQuery = {
       vector: queryResponse.embedding.vector,
       tokens: this.unifyTokens(queryResponse.embedding.tokens),
-    }
-    const hits = await context.search(
-      searchQuery,
-      { numCandidates: options?.numCandidates || 25 }
-    );
+    };
+    const hits = await context.search(searchQuery, { numCandidates: options?.numCandidates || 25 });
 
     const aggregator = new Map<string, Candidate>();
     for (const hit of hits) {
       const doc = context.registry.get(hit.id);
-      if (doc === undefined) continue
-      const record = aggregator.get(doc.filePath)
+      if (doc === undefined) continue;
+      const record = aggregator.get(doc.filePath);
       if (record === undefined) {
-        aggregator.set(
-          doc.filePath,
-          {
-            filePath: doc.filePath,
-            hits: [
-              {offsetMs: doc.offsetMs, score: hit.score}
-            ]
-          }
-        )
+        aggregator.set(doc.filePath, {
+          filePath: doc.filePath,
+          hits: [{ offsetMs: doc.offsetMs, score: hit.score }],
+        });
       } else {
-        record.hits.push({offsetMs: doc.offsetMs, score: hit.score});
+        record.hits.push({ offsetMs: doc.offsetMs, score: hit.score });
         aggregator.set(doc.filePath, record);
       }
     }
-    const maxScore = (candidate: Candidate) => Math.max(...candidate.hits.map((hit: Hit) => hit.score));
-    const candidates =  Array.from(aggregator.values()).sort(
-      (a, b) => maxScore(b) - maxScore(a)
-    );
-    return { id: queryResponse.id, candidates }
+    const maxScore = (candidate: Candidate) =>
+      Math.max(...candidate.hits.map((hit: Hit) => hit.score));
+    const candidates = Array.from(aggregator.values()).sort((a, b) => maxScore(b) - maxScore(a));
+    return { id: queryResponse.id, candidates };
   }
 
   async removeDirectory(dir: string, remainingWatchedDirs: string[]): Promise<string[]> {
@@ -159,8 +155,8 @@ export class OudyoSearchClient {
 
     const manifest = {
       formatVersion: "1",
-      spaceIds: Array.from(this.registries.keys())
-    }
+      spaceIds: Array.from(this.registries.keys()),
+    };
     const json = JSON.stringify(manifest);
     const data = new TextEncoder().encode(json);
     await persistenceAdapter.write("manifest.json", data);
@@ -170,7 +166,7 @@ export class OudyoSearchClient {
     const data = await persistenceAdapter.read("manifest.json");
     if (!data) {
       console.error("Could not find manifest.json");
-      return
+      return;
     }
     const json = new TextDecoder().decode(data);
     const manifest = JSON.parse(json);
@@ -184,21 +180,21 @@ export class OudyoSearchClient {
 
       if (!this.registries.has(key)) {
         if (model.mode === "search_by_lyrics") {
-          this.registries.set(key, new LyricsSearchContext({version: model.version}));
+          this.registries.set(key, new LyricsSearchContext({ version: model.version }));
         } else {
-          this.registries.set(key, new SearchContext({version: model.version}));
+          this.registries.set(key, new SearchContext({ version: model.version }));
         }
       }
 
       const context = this.registries.get(key);
       if (!context) {
-        throw new Error(`Context for ${key} does not exist although it was created.`)
+        throw new Error(`Context for ${key} does not exist although it was created.`);
       }
       await context.registry.load(scopedPersistenceAdapter);
     }
   }
 
-  private unifyTokens(tokens: TokenChunk | undefined | null) : LyricsTokens | undefined {
+  private unifyTokens(tokens: TokenChunk | undefined | null): LyricsTokens | undefined {
     if (tokens) {
       return {
         graphemes: tokens.graphemes,
@@ -210,11 +206,9 @@ export class OudyoSearchClient {
   }
 
   missingModels(filePath: string, models: EmbeddingModel[]): EmbeddingModel[] {
-    return models.filter(
-      (model) => {
-        const context = this.registries.get(spaceId(model));
-        return !context || !context.registry.hasFile(filePath);
-      }
-    )
+    return models.filter((model) => {
+      const context = this.registries.get(spaceId(model));
+      return !context || !context.registry.hasFile(filePath);
+    });
   }
 }
