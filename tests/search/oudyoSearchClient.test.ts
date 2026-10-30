@@ -389,5 +389,45 @@ describe("OudyoSearchClient", () => {
 
       expect(client.countChunks(model)).toBe(numChunks);
     });
+
+    it("waits up to 5 minutes for a job by default, independent of client config", async () => {
+      const model: EmbeddingModel = { mode: "search_by_description", version: "1" };
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([model]);
+
+      mockClient.indexAudio.mockResolvedValueOnce({ id: "job-1", status: "processing" });
+      mockClient.waitForJob.mockResolvedValueOnce(
+        embeddingResponseFactory.build({}, { transient: { mode: model.mode, hasTokens: false } }),
+      );
+
+      await client.indexFile(new Blob(["audio1"]), "song-1.wav", [model]);
+
+      expect(mockClient.waitForJob).toHaveBeenCalledWith(
+        "job-1",
+        expect.objectContaining({ timeoutMs: 300_000 }),
+      );
+    });
+
+    it("lets callers override the job polling options", async () => {
+      const model: EmbeddingModel = { mode: "search_by_description", version: "1" };
+      const client = new OudyoSearchClient(mockClient);
+      client.initialize([model]);
+
+      mockClient.indexAudio.mockResolvedValueOnce({ id: "job-1", status: "processing" });
+      mockClient.waitForJob.mockResolvedValueOnce(
+        embeddingResponseFactory.build({}, { transient: { mode: model.mode, hasTokens: false } }),
+      );
+
+      await client.indexFile(new Blob(["audio1"]), "song-1.wav", [model], undefined, {
+        timeoutMs: 1000,
+        intervalMs: 500,
+        maxIntervalMs: 2000,
+      });
+
+      expect(mockClient.waitForJob).toHaveBeenCalledWith(
+        "job-1",
+        expect.objectContaining({ timeoutMs: 1000, intervalMs: 500, maxIntervalMs: 2000 }),
+      );
+    });
   });
 });

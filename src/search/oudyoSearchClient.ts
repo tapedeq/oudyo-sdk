@@ -37,6 +37,7 @@ export class OudyoSearchClient {
     path: string,
     models: EmbeddingModel[],
     onComplete?: (path: string, numChunks: number, skipped: boolean) => void,
+    jobOptions?: { intervalMs?: number; timeoutMs?: number; maxIntervalMs?: number },
   ) {
     const missingModels = this.missingModels(path, models);
     let skipped = false;
@@ -48,8 +49,13 @@ export class OudyoSearchClient {
     }
     const indexResponse = await this.apiClient.indexAudio(blob, missingModels);
     const embeddingResponse = await this.apiClient.waitForJob(indexResponse.id, {
-      intervalMs: 3000,
-      timeoutMs: 25000,
+      intervalMs: jobOptions?.intervalMs ?? 3000,
+      // 5 minutes by default: cold-starting a compute worker (e.g. a Runpod
+      // instance) can take significantly longer than a warm job, and this
+      // default is independent from OudyoClient's own jobTimeoutMs so that
+      // indexing always gets a generous budget regardless of client config.
+      timeoutMs: jobOptions?.timeoutMs ?? 300_000,
+      maxIntervalMs: jobOptions?.maxIntervalMs ?? 10000,
     });
 
     let numChunks = 0;
