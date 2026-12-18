@@ -1,4 +1,6 @@
 {
   "entryPoints": ["src/index.ts", "src/client/index.ts", "src/search/index.ts"],
-  "out": "docs"
+  "readme": "guides/landing.md",
+  "out": "docs",
+  "projectDocuments": ["guides/*.md"]
 }
