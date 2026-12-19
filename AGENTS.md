@@ -7,7 +7,7 @@ entry points/exports: root (`.`), `/client`, `/search`.
 
 - **`src/client`** — `OudyoClient`: thin HTTP client for the Oudyo API (indexing jobs, search
   embeddings, usage limits). No local state.
-- **`src/search`** — `OudyoSearchClient`: local hybrid search built *on top of* a client.
+- **`src/search`** — `OudyoSearchClient`: local hybrid search built _on top of_ a client.
   Combines a vector index and a lyrics/phoneme token (BM25-ish) index via RRF fusion, keyed by
   "space id" (embedding mode + version). Persists via a `PersistenceAdapter`
   (`NodeFsPersistence` provided).
@@ -35,7 +35,7 @@ Verification order: `typecheck` → `lint`/`format` → `test` → `build`.
 ## Build System
 
 - **tsdown** (not `tsc`) builds the package. Entry points are declared explicitly in
-  `tsdown.config.ts` — adding a new export means adding it there *and* in `package.json#exports`.
+  `tsdown.config.ts` — adding a new export means adding it there _and_ in `package.json#exports`.
   Current entries: `src/index.ts`, `src/client/index.ts`, `src/search/index.ts`.
 - Type declarations are generated via `dts.tsgo: true` (TypeScript 6 native-preview compiler).
 - Only `dist/` is published (`files` field); `prepublishOnly` runs the build automatically.
@@ -58,6 +58,16 @@ Verification order: `typecheck` → `lint`/`format` → `test` → `build`.
 - Vitest, no config file. Tests mirror `src/` under `tests/` (`tests/search/` for
   `src/search/`). `tests/search/factories.ts` uses `fishery`/`@faker-js/faker` for fixtures.
 - No network/services required; `fetch` is stubbed with `vi.stubGlobal` in client tests.
+
+## Releases
+
+Releases are automated with `semantic-release` on pushes to `main` (`.github/workflows/release.yml`,
+`.releaserc.json`). Commit types drive the version bump: breaking changes -> major, `feat` -> minor,
+`fix`/`perf` -> patch. Other types (`docs`, `chore`, `refactor`, `test`, `style`, `agents`, ...)
+do not trigger a release. semantic-release publishes `@oudyo/sdk` to npm using the `NPM_TOKEN`
+secret, creates a GitHub release, and attaches the packed tarball (`release/*.tgz`). Nothing is
+committed back to `main`; the `version` in `package.json` stays at `0.0.1` in git and is stamped in
+CI only. Do not bump versions or run release commands locally—merge conventional commits to `main`.
 
 ## OpenSpec Workflow
 

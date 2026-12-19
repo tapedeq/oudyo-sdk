@@ -1,16 +1,16 @@
 {
-  "name": "oudyo-sdk",
+  "name": "@oudyo/sdk",
   "version": "0.0.1",
   "description": "The official sdk for oudyo's audio understanding api",
-  "homepage": "https://github.com/author/library#readme",
+  "homepage": "https://github.com/tapedeq/oudyo-sdk#readme",
   "bugs": {
-    "url": "https://github.com/author/library/issues"
+    "url": "https://github.com/tapedeq/oudyo-sdk/issues"
   },
   "license": "MIT",
-  "author": "Oudyo UG <engineering@oudyo.com>",
+  "author": "Oudyo UG (haftungsbeschränkt) <engineering@oudyo.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/author/library.git"
+    "url": "git+https://github.com/tapedeq/oudyo-sdk.git"
   },
   "files": [
     "dist"
@@ -31,6 +31,9 @@
     },
     "./package.json": "./package.json"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown",
     "dev": "tsdown --watch",
@@ -40,7 +43,6 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "check": "oxfmt --check && oxlint",
-    "release": "bumpp",
     "typedoc": "typedoc",
     "prepublishOnly": "pnpm run build",
     "prepare": "husky"
@@ -54,12 +56,12 @@
     "@faker-js/faker": "^10.6.0",
     "@types/node": "^25.6.2",
     "@typescript/native-preview": "7.0.0-dev.20260509.2",
-    "bumpp": "^11.1.0",
     "fishery": "^2.4.0",
     "husky": "^9.1.7",
     "oxfmt": "^0.75.0",
     "oxlint": "^1.90.0",
     "oxlint-tsgolint": "^7.0.2005",
+    "semantic-release": "^26.0.2",
     "tsdown": "^0.22.0",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
