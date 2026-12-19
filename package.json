@@ -45,7 +45,7 @@
     "check": "oxfmt --check && oxlint",
     "typedoc": "typedoc",
     "prepublishOnly": "pnpm run build",
-    "prepare": "husky"
+    "prepare": "husky > /dev/null 2>&1 || true"
   },
   "dependencies": {
     "hnsw": "1.1.1"
