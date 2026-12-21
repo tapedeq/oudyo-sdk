@@ -12,6 +12,20 @@
     "type": "git",
     "url": "git+https://github.com/tapedeq/oudyo-sdk.git"
   },
+  "keywords": [
+    "oudyo",
+    "audio",
+    "audio-search",
+    "music-search",
+    "lyrics-search",
+    "semantic-search",
+    "embeddings",
+    "hybrid-search",
+    "sdk"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "files": [
     "dist"
   ],
