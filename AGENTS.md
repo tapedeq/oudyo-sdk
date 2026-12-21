@@ -51,7 +51,8 @@ Verification order: `typecheck` → `lint`/`format` → `test` → `build`.
   maps these to camelCase `Raw*` → public types internally (see `mapTokenChunk` etc. in
   `src/client/index.ts`). Keep that mapping pattern for any new endpoint.
 - Commit messages are linted (`commitlint`, conventional commits) via a `commit-msg` husky hook.
-  The allowed `type-enum` is extended with an `agents` type for agent-authored commits.
+  The allowed `type-enum` is extended with an `agents` type for changes to agent behavior in this
+  repo (e.g. `AGENTS.md`, agent config).
 - Pull requests are squash-merged and the PR title becomes the commit message, so titles must be
   conventional commits too; `.github/workflows/pr-title.yml` enforces this (keep its type list in
   sync with `commitlint.config.js`). See `CONTRIBUTING.md`.
