@@ -1,0 +1,26 @@
+version: 2
+
+# Dependabot only opens PRs; the maintainer reviews and merges them.
+# Commit message prefixes double as the PR title (PRs are squash-merged), so
+# they must be valid conventional commits and are chosen to drive semantic-release:
+#   - runtime dependencies  -> `fix(deps)` (patch release, since it changes what ships)
+#   - dev dependencies      -> `chore(deps)` (no release)
+#   - GitHub Actions        -> `ci` (no release)
+updates:
+  - package-ecosystem: npm # also covers the pnpm lockfile
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "fix(deps)"
+      prefix-development: "chore(deps)"
+    groups:
+      dev-dependencies:
+        dependency-type: development
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
