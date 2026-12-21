@@ -1,7 +1,15 @@
 # Oudyo SDK
 
+[![npm version](https://img.shields.io/npm/v/@oudyo/sdk)](https://www.npmjs.com/package/@oudyo/sdk)
+[![License: MIT](https://img.shields.io/npm/l/@oudyo/sdk)](LICENSE)
+[![Release](https://github.com/tapedeq/oudyo-sdk/actions/workflows/release.yml/badge.svg)](https://github.com/tapedeq/oudyo-sdk/actions/workflows/release.yml)
+
 TypeScript SDK for [Oudyo](https://www.oudyo.com/)'s audio understanding API. Provides a thin
 HTTP client for the API and a local hybrid search client built on top of it.
+
+> **Note:** The Oudyo API is currently in _closed_ beta. You need an API key to use this SDK
+> against the API. Sign up for the [Oudyo waitlist](https://www.oudyo.com/) to get early access,
+> and see the [authentication guide](guides/getting-started-authentication.md) once you have a key.
 
 ## Installation
 
@@ -11,7 +19,8 @@ npm install @oudyo/sdk
 pnpm add @oudyo/sdk
 ```
 
-The package is ESM-only and ships TypeScript declarations.
+The package is ESM-only and ships TypeScript declarations. It requires Node.js 24 or newer (the
+test suite runs on Node 24 and 26).
 
 ## Entry points
 
@@ -151,6 +160,9 @@ pnpm run typecheck    # Type-check with tsc
 pnpm run check        # Check formatting and linting
 pnpm run build        # Build with tsdown
 ```
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. The tests run
+offline, so you don't need an API key to contribute.
 
 ## License
 
