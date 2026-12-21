@@ -51,6 +51,8 @@ jobs:
             style
             test
             agents
+          # The action accepts the `type!:` breaking-change marker by default, and
+          # `.releaserc.json` configures semantic-release to understand it too.
           subjectPattern: ^(?![A-Z]).+$
           subjectPatternError: |
             The subject "{subject}" in the pull request title "{title}" must not

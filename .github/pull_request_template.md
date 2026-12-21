@@ -1,6 +1,7 @@
 ## Summary
 
 <!-- What does this change and why? -->
+<!-- Breaking change? Mark the PR title with "!" (e.g. "feat!: ...") and explain what breaks and how to migrate here. -->
 
 ## Linked issue
 
