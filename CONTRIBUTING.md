@@ -57,11 +57,14 @@ that message, so the title must follow [Conventional Commits](https://www.conven
 | any type followed by `!`, e.g. `feat!: drop the old client`           | major release     |
 | `docs`, `chore`, `refactor`, `test`, `style`, `build`, `ci`, `agents` | no release        |
 
-**Breaking changes:** mark the PR title with `!` (e.g. `fix(client)!: rename the apiKey option`)
-and describe what breaks and how to migrate in the PR description.
+**Breaking changes:** either mark the PR title with `!` (e.g. `fix(client)!: rename the apiKey
+option`), or put a `BREAKING CHANGE: <what breaks and how to migrate>` paragraph in the PR
+description. The maintainer merges every PR and copies such a paragraph into the squash commit
+message as a footer.
 
-`agents` is used for changes authored by coding agents. A CI check validates the PR title; the
-exact list of allowed types lives in `.github/workflows/pr-title.yml` and `commitlint.config.js`.
+`agents` is for changes to how coding agents behave in this repo (e.g. `AGENTS.md` or agent
+configuration). A CI check validates the PR title; the exact list of allowed types lives in
+`.github/workflows/pr-title.yml` and `commitlint.config.js`.
 
 You don't need to follow a commit format for the individual commits in your PR (they are
 squashed away), only for the title. If you use the repo's local git hooks (installed by
