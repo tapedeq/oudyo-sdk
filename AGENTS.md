@@ -52,6 +52,11 @@ Verification order: `typecheck` → `lint`/`format` → `test` → `build`.
   `src/client/index.ts`). Keep that mapping pattern for any new endpoint.
 - Commit messages are linted (`commitlint`, conventional commits) via a `commit-msg` husky hook.
   The allowed `type-enum` is extended with an `agents` type for agent-authored commits.
+- Pull requests are squash-merged and the PR title becomes the commit message, so titles must be
+  conventional commits too; `.github/workflows/pr-title.yml` enforces this (keep its type list in
+  sync with `commitlint.config.js`). See `CONTRIBUTING.md`.
+- Supported Node: `engines.node` is `>=24`; CI runs the checks on Node 24 and 26, and `.nvmrc`
+  pins 26 for development.
 
 ## Testing
 
@@ -63,8 +68,9 @@ Verification order: `typecheck` → `lint`/`format` → `test` → `build`.
 
 Releases are automated with `semantic-release` on pushes to `main` (`.github/workflows/release.yml`,
 `.releaserc.json`). Commit types drive the version bump: breaking changes -> major, `feat` -> minor,
-`fix`/`perf` -> patch. Other types (`docs`, `chore`, `refactor`, `test`, `style`, `agents`, ...)
-do not trigger a release. semantic-release publishes `@oudyo/sdk` to npm using the `NPM_TOKEN`
+`fix`/`perf` -> patch. Breaking changes are marked with `type!:` or a `BREAKING CHANGE:` footer (`.releaserc.json`
+sets `parserOpts` on the commit analyzer and notes generator to understand `!`). Other types (`docs`, `chore`,
+`refactor`, `test`, `style`, `agents`, ...) do not trigger a release. semantic-release publishes `@oudyo/sdk` to npm using the `NPM_TOKEN`
 secret, creates a GitHub release, and attaches the packed tarball (`release/*.tgz`). Nothing is
 committed back to `main`; the `version` in `package.json` stays at `0.0.1` in git and is stamped in
 CI only. Do not bump versions or run release commands locally—merge conventional commits to `main`.
@@ -73,5 +79,7 @@ CI only. Do not bump versions or run release commands locally—merge convention
 
 Spec-driven workflow in `openspec/` (`openspec/config.yaml`). Change/capability IDs are
 `{scope}-{module}[-{feature}]`, kebab-case only; `scope` is `client`, `analysis`, `index`, or
-`general`. Skills: `openspec-propose`, `openspec-apply-change`, `openspec-explore`,
-`openspec-archive-change`.
+`general`. The OpenSpec tooling is optional: the format is plain markdown, so changes can be
+written by hand under `openspec/changes/<id>/`. See `CONTRIBUTING.md` for when a spec is expected
+(`feat`, breaking changes, new public API) and for the contributor workflow. Contributors only
+add `openspec/changes/<id>/`; the maintainer archives it into `openspec/specs/`.
